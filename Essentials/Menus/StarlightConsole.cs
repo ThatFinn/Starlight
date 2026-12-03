@@ -471,6 +471,7 @@ public class StarlightConsole : StarlightMenu
     private const float ArrowRepeatDelay    = 0.4f;
     private const float ArrowRepeatInterval = 0.06f;
 
+    [HideFromIl2Cpp]
     private bool ArrowPressedOrRepeating(LKey key, out bool repeated)
     {
         repeated = false;
