@@ -273,6 +273,8 @@ public static class PrismItemCreatorV02
 
         foreach (var filter in filters)
         {
+            if (filter.sharedMesh != null && filter.sharedMesh.name == "Quad") continue;
+            
             var originalSize = filter.sharedMesh != null ? filter.sharedMesh.bounds.size.magnitude : 0f;
             filter.sharedMesh = mesh;
 

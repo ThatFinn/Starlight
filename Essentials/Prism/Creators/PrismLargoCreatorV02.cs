@@ -204,6 +204,16 @@ public static class PrismLargoCreatorV02
             try { UObject.DestroyImmediate(component); }
             catch (Exception ex) { LogWarning($"Prism: Couldn't remove '{component.GetIl2CppType().Name}' out of the largo '{prefab.name}': {ex.Message}"); }
         }
+
+        DropRemovedBehaviours(prefab);
+    }
+
+    private static void DropRemovedBehaviours(GameObject prefab)
+    {
+        var plexer = prefab.GetComponent<Il2CppMonomiPark.SlimeRancher.SubbehaviourPlexer>();
+        if (plexer == null || plexer._subbehaviors == null) return;
+
+        plexer._subbehaviors = plexer._subbehaviors.AsEnumerable().Where(behaviour => behaviour != null).ToIl2CppArray();
     }
 
     private static IEnumerable<string> ComponentTypes(GameObject? prefab) =>
