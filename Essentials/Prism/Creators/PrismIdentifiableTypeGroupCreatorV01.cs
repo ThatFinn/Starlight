@@ -35,6 +35,7 @@ public class PrismIdentifiableTypeGroupCreatorV01
         if (_createdGroup != null) return _createdGroup;
 
         var group = ScriptableObject.CreateInstance<IdentifiableTypeGroup>();
+        Starlight.Prism.Lib.Groups.ForgetLoadedGroups();
         group.hideFlags = HideFlags.DontUnloadUnusedAsset;
 
         group._memberTypes = new Il2CppSystem.Collections.Generic.List<IdentifiableType>();

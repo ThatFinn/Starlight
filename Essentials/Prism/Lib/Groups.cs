@@ -270,7 +270,7 @@ public static class Groups
     {
         var joined = 0;
 
-        foreach (var group in GetAll<IdentifiableTypeGroup>())
+        foreach (var group in AllLoadedGroups())
         {
             var runtime = group?.GetRuntimeObject();
             if (runtime == null || !runtime.IsMember(template) || runtime.IsMember(type)) continue;
@@ -369,6 +369,33 @@ public static class Groups
         return removed;
     }
 
+    private static IdentifiableTypeGroup[] loadedGroups = Array.Empty<IdentifiableTypeGroup>();
+    private static int loadedGroupsFrame = -1;
+
+    /// <summary>
+    /// Every loaded identifiable type group
+    /// </summary>
+    private static IdentifiableTypeGroup[] AllLoadedGroups()
+    {
+        if (loadedGroupsFrame == Time.frameCount) return loadedGroups;
+
+        loadedGroupsFrame = Time.frameCount;
+        return loadedGroups = GetAll<IdentifiableTypeGroup>().ToArray();
+    }
+
+    /// <summary>
+    /// Call after creating a group, so it is seen in the same frame
+    /// </summary>
+    internal static void ForgetLoadedGroups() => loadedGroupsFrame = -1;
+
+    private static bool Lists(IdentifiableTypeGroup group, IdentifiableType type)
+    {
+        if (group._memberTypes != null && group._memberTypes.Contains(type)) return true;
+
+        var members = group.GetRuntimeObject()?._memberTypes;
+        return members != null && members.Contains(type);
+    }
+
     /// <summary>
     /// Makes sure walking any group finds the type once
     /// </summary>
@@ -379,9 +406,9 @@ public static class Groups
 
         var removed = 0;
 
-        foreach (var group in GetAll<IdentifiableTypeGroup>())
+        foreach (var group in AllLoadedGroups())
         {
-            if (group == null) continue;
+            if (group == null || !Lists(group, type)) continue;
 
             removed += RemoveRepeats(group._memberTypes, type);
             removed += RemoveRepeats(group.GetRuntimeObject()?._memberTypes, type);
@@ -476,7 +503,7 @@ public static class Groups
 
         var joined = 0;
 
-        foreach (var group in GetAll<IdentifiableTypeGroup>())
+        foreach (var group in AllLoadedGroups())
         {
             if (group == null || string.IsNullOrEmpty(group.name)) continue;
             if (!ListsDirectly(group, template) || group.IsMember(type)) continue;

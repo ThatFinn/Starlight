@@ -20,6 +20,7 @@ public static class GadgetCategories
         try
         {
             var group = ScriptableObject.CreateInstance<IdentifiableTypeGroup>();
+            Starlight.Prism.Lib.Groups.ForgetLoadedGroups();
             group.hideFlags |= HideFlags.HideAndDontSave;
             group.name = name;
             
