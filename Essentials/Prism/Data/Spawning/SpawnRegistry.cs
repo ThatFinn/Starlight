@@ -53,7 +53,7 @@ public static class SpawnRegistry
 
         foreach (var rule in Rules)
         {
-            if (!SpawnLocations.Matches(sceneName, rule.Locations)) continue;
+            if (!SpawnLocations.Matches(spawner, rule.Locations)) continue;
             if (!SpawnerFit.Accepts(spawner, rule.Type)) continue;
 
             var time = SpawnerFit.FitTime(spawner, rule.Time);
