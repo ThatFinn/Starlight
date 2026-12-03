@@ -31,6 +31,7 @@ public static class StarlightPackageManager
 
     public static StarlightPackageInfo? GetPackageInfoFromMelon(this MelonBase melonBase)
     {
+        if (melonBase is StarlightEmbeddedMelon) return null;
         if (MelonInfos.TryGetValue(melonBase, out var melon)) return melon;
         var assembly = melonBase.MelonAssembly.Assembly;
         if (StarlightEntryPoint.Expansions.Keys.Any(a => a == assembly))
@@ -95,7 +96,7 @@ public static class StarlightPackageManager
     public static List<Assembly> GetAllPackageAssemblies()
     {
         var assemblies = StarlightEntryPoint.Expansions.Keys.ToList();
-        assemblies.AddRange(MelonBase.RegisteredMelons.Select(m => m.MelonAssembly.Assembly).Where(a => !assemblies.Contains(a)));
+        assemblies.AddRange(MelonBase.RegisteredMelons.Where(m => m is not StarlightEmbeddedMelon).Select(m => m.MelonAssembly.Assembly).Where(a => !assemblies.Contains(a)));
         return assemblies;
     }
 
@@ -179,7 +180,7 @@ public static class StarlightPackageManager
     public static List<StarlightPackageInfo> GetAllMelonInfos() => MelonBase.RegisteredMelons.Select(GetPackageInfoFromMelon).Where(info => info.HasValue).Select(info => info.Value).ToList();
     public static List<StarlightPackageInfo> GetAllExpansionInfos() => StarlightEntryPoint.Expansions.Values.SelectMany(pair => pair.Item1.Values).ToList();
     public static List<StarlightExpansionVXX> GetAllExpansions() => StarlightEntryPoint.Expansions.Values.SelectMany(pair => pair.Item1.Keys).ToList();
-    public static List<MelonBase> GetAllMelons() => MelonBase.RegisteredMelons.Where(m => !StarlightEntryPoint.Expansions.ContainsKey(m.MelonAssembly.Assembly)).ToList();
+    public static List<MelonBase> GetAllMelons() => MelonBase.RegisteredMelons.Where(m => m is not StarlightEmbeddedMelon && !StarlightEntryPoint.Expansions.ContainsKey(m.MelonAssembly.Assembly)).ToList();
 
     public static StarlightPackageInfo? GetPackageInfoFromID(string id)
     {
@@ -306,14 +307,18 @@ public static class StarlightPackageManager
         {
             try
             {
-                if (!ContainsExpansions(dllPath)) continue;
-                var assembly = Assembly.LoadFrom(dllPath);
-                
+                var assembly = StarlightEmbeddedExpansion.Load(dllPath);
+                if (assembly == null)
+                {
+                    if (!ContainsExpansions(dllPath)) continue;
+                    assembly = Assembly.LoadFrom(dllPath);
+                }
+
                 if (assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(m => m.Key == StarlightModInfoAttributes.MinimumStarlightVersion) is { } minVersionAttr)
                 {
                     if(!IsSameOrNewer(minVersionAttr.Value,BuildInfo.CodeVersion))
                     {
-                        StarlightEntryPoint.BrokenExpansions.Add((new FileInfo(assembly.Location).Name, assembly, $"You need a newer version of Starlight installed! A minimum of <b>Starlight {minVersionAttr.Value}</b> is required!", "Starlight too old!"));
+                        StarlightEntryPoint.BrokenExpansions.Add((Path.GetFileName(dllPath), assembly, $"You need a newer version of Starlight installed! A minimum of <b>Starlight {minVersionAttr.Value}</b> is required!", "Starlight too old!"));
                         continue;
                     }
                 }
@@ -353,7 +358,7 @@ public static class StarlightPackageManager
                         }
 
                         info.RunningAssembly = assembly;
-                        info.DLLName = new FileInfo(assembly.Location).Name;
+                        info.DLLName = Path.GetFileName(dllPath);
                         info.Type = PackageType.Expansion;
                         info.MainClass = instance;
                         if (MelonBase.RegisteredMelons.Any(a => a.MelonAssembly.Assembly == assembly))
