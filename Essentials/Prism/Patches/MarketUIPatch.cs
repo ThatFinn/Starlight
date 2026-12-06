@@ -1,5 +1,6 @@
 ﻿using System.Linq;
 using Il2CppMonomiPark.SlimeRancher.UI;
+using Starlight.Prism.Data.Market;
 using Starlight.Prism.Lib;
 using Starlight.Storage;
 
@@ -12,6 +13,8 @@ internal static class MarketUIPatch
     [HarmonyPrefix,HarmonyPriority(-9999999),HarmonyPatch(nameof(MarketUI.Start))]
     public static void Prefix(MarketUI __instance)
     {
+        if (PlortMarketScreenUi.IsCopy(__instance)) return;
+
         var plortEntries = new List<PlortEntry>(__instance._config._plorts);
         foreach (var entry in __instance._config._plorts)
             foreach (var type in PrismShortcuts.RemoveMarketPlortEntries)
@@ -21,15 +24,10 @@ internal static class MarketUIPatch
                     break;
                 }
         foreach (var pair in PrismShortcuts.MarketPlortEntries)
-            if (!pair.Value)
+            if (!pair.Value && plortEntries.All(entry => entry?.IdentType != pair.Key.IdentType))
                 plortEntries.Add(pair.Key);
 
-        var slots = 0;
-        if (__instance.pricesPanels != null)
-            foreach (var panel in __instance.pricesPanels)
-                if (panel != null) slots += panel.entryCount;
-        
-        __instance._config._plorts = plortEntries.Take(slots).ToArray();
+        __instance._config._plorts = plortEntries.ToArray();
         
         PrismLibMarket.TryRefreshMarketData();
     }
