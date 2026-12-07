@@ -13,4 +13,7 @@ public enum StarlightMenuTheme
     Native=2,
     Black=3,
     Melon=4,
+    Nature=5,
+    Lava=6,
+    Snow=7,
 }

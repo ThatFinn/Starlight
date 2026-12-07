@@ -19,11 +19,14 @@ public class ButtonUIBlueprintV01 : UIBlueprint
         var image = obj.AddComponent<Image>();
         image.sprite = Sprite;
         image.color = theme.GetColor(Color);
+
         var button = obj.AddComponent<Button>();
-        button.interactable = Interactable;
-        button.colors = theme.GetColorBlock(ButtonColors);
         button.targetGraphic = image;
+        button.transition = Selectable.Transition.ColorTint;
+        button.colors = theme.GetColorBlock(ButtonColors);
+        button.interactable = Interactable;
         button.onClick = new Button.ButtonClickedEvent();
+
         if (OnClick != null)
             button.onClick.AddListener(OnClick);
         if (OnClickButton != null)

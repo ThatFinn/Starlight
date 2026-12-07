@@ -104,9 +104,17 @@ public class NavigationUIBlueprintV01 : UIBlueprint
         
         for (var i = 0; i < _buttons.Count; i++)
         {
+            if (!_buttons[i])
+                continue;
+
             var button = _buttons[i].GetComponent<Button>();
-            if (button != null)
-                button.interactable = i != _activeTab;
+            if (button == null)
+                continue;
+
+            // TODO: On re-render, the color is disabled until hovered and released
+            button.interactable = i != _activeTab;
+
+            button.OnDeselect(null);
         }
     }
 

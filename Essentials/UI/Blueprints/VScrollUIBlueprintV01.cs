@@ -34,7 +34,7 @@ internal class VScrollUIBlueprintV01 : UIBlueprint
         image.color = CustomBackgroundColor ?? theme.GetColor(BackgroundColor);
         var scrollRect = obj.AddComponent<ScrollRect>();
         
-        var viewPortObj = new GameObject("Viewport");
+        var viewPortObj = new GameObject(ViewportName ?? "Viewport");
         var viewPortRect = viewPortObj.AddComponent<RectTransform>();
         viewPortObj.transform.SetParent(obj, false);
         viewPortRect.anchorMin = new Vector2(0, 0);
@@ -42,10 +42,13 @@ internal class VScrollUIBlueprintV01 : UIBlueprint
         viewPortRect.sizeDelta = Vector2.zero;
         viewPortRect.anchoredPosition = Vector2.zero;
         viewPortRect.offsetMin = new Vector2(0, 0);
-        viewPortRect.offsetMax = new Vector2(UseScrollBar?-25*ScaleFactorX:0, 0);
+        viewPortRect.offsetMax = new Vector2(
+            UseScrollBar ? -18 * ScaleFactorX : 0,
+            0
+        );
         var viewPortImage = viewPortObj.AddComponent<Image>();
         var whiteTexture = new Texture2D(1, 1);
-        whiteTexture.SetPixel(0, 0, new Color(0,0,0,1));
+        whiteTexture.SetPixel(0, 0, Color.white);
         whiteTexture.Apply();
         viewPortImage.sprite = whiteTexture.Texture2DToSprite();
         var viewPortMask = viewPortObj.AddComponent<Mask>();
@@ -59,6 +62,7 @@ internal class VScrollUIBlueprintV01 : UIBlueprint
         contentRect.anchoredPosition = Vector2.zero;
         CustomChildHolder = contentRect;
         contentRect.SetParent(viewPortObj.transform, false);
+        scrollRect.viewport = viewPortRect;
         scrollRect.content = contentRect;
 
         scrollRect.vertical = true;
@@ -71,11 +75,11 @@ internal class VScrollUIBlueprintV01 : UIBlueprint
             var scrollBar = new VScrollbarUIBlueprintV01()
             {
                 Name=ScrollBarVerticalName??"Scrollbar Vertical",
-                Size = new (25, Size.y),
+                Size = new Vector2(25 * ScaleFactorX, Size.y),
                 Anchors = new Vector4(1,0,1,1),
             }.Render(theme,fontTheme,obj);
-            scrollBar.offsetMin = new Vector2(-25*ScaleFactorX, 0);
-            scrollBar.offsetMax = new Vector2(0, 0);
+            scrollBar.offsetMin = new Vector2(-25 * ScaleFactorX, 0);
+            scrollBar.offsetMax = Vector2.zero;
             scrollRect.verticalScrollbar = scrollBar.GetComponent<Scrollbar>();
         }
         var vlg = contentObj.AddComponent<VerticalLayoutGroup>();
@@ -93,7 +97,6 @@ internal class VScrollUIBlueprintV01 : UIBlueprint
             csf.horizontalFit = HorizontalFit;
         }
 
-        viewPortRect.sizeDelta /= 1.95f;
         contentRect.sizeDelta = Vector2.zero;
         Canvas.ForceUpdateCanvases();
         if (ScrollByMenuKeys&&GameContextPatch.InputDown&&GameContextPatch.InputUp)
