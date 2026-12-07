@@ -58,6 +58,11 @@ public record ItemRequest
     public Texture2D? Texture { get; init; }
 
     /// <summary>
+    /// A custom look
+    /// </summary>
+    internal Action<GameObject>? ApplyLook { get; init; }
+
+    /// <summary>
     /// Identifiable groups the item joins
     /// </summary>
     public IReadOnlyList<string> Groups { get; init; } = Array.Empty<string>();
@@ -197,7 +202,7 @@ public static class PrismItemCreatorV02
         
         PageArt.ClearFullArt(item);
         
-        if (request.Icon == null && request.Color == null && request.Texture == null && request.Mesh == null && request.FullArt == null)
+        if (request.Icon == null && request.Color == null && request.Texture == null && request.Mesh == null && request.ApplyLook == null && request.FullArt == null)
             PageArt.KeepFullArtFrom(item, request.Template);
         
         item.color = request.Color ?? request.Template.color;
@@ -249,14 +254,15 @@ public static class PrismItemCreatorV02
     /// </summary>
     internal static void ApplyAppearance(IdentifiableType item, ItemRequest request)
     {
-        if (request.Mesh != null)
-            ApplyMesh(item.prefab, request.Mesh);
+        if (request.ApplyLook != null)
+            request.ApplyLook(item.prefab);
+        else
+        {
+            if (request.Mesh != null) ApplyMesh(item.prefab, request.Mesh);
+            if (request.Texture != null) MaterialTextures.ApplyToHierarchy(item.prefab, request.Texture);
+        }
 
-        if (request.Texture == null) return;
-        
-        MaterialTextures.ApplyToHierarchy(item.prefab, request.Texture);
-
-        if (request.Color.HasValue) return;
+        if (request.Texture == null || request.Color.HasValue) return;
 
         var sampled = request.Texture.AverageColor();
         if (sampled.HasValue) item.color = sampled.Value;
