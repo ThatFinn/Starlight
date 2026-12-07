@@ -73,6 +73,20 @@ public class InputUIBlueprintV01 : UIBlueprint
         backgroundImage.color = CustomBackgroundColor ?? theme.GetColor(BackgroundColor);
         backgroundImage.sprite = CustomCheckSprite;
         
+        var colors = inputField.colors;
+        colors.selectedColor = colors.pressedColor;
+        inputField.colors = colors;
+        
+        inputField.enabled = false;
+        inputField.enabled = true;
+        
+        inputField.targetGraphic?.CrossFadeColor(
+            inputField.colors.selectedColor,
+            0f,
+            true,
+            true
+        );
+        
         if(OnValueChanged!=null) inputField.onValueChanged.AddListener(OnValueChanged);
         if(OnEndEdit!=null) inputField.onEndEdit.AddListener(OnEndEdit);
         if(OnSelect!=null) inputField.onSelect.AddListener(OnSelect);

@@ -12,7 +12,8 @@ public class NavigationUIBlueprintV01 : UIBlueprint
     private List<RectTransform> _buttons = new();
     public Vector2 TabSize = new(1330,300);
     public float ButtonHeight = 80f;
-    public float TopPadding = 40f;
+    public float TopPadding = 20f;
+    public float BottomPadding = 20f;
     public float HorizontalPaddingPercentage = 8f;
     public float ButtonSpacing = 25f;
     public UIColor ButtonTextColor = UIColor.TextButton;
@@ -47,11 +48,19 @@ public class NavigationUIBlueprintV01 : UIBlueprint
         bcLayout.childControlHeight = true;
         bcLayout.childControlWidth = true;
         bcLayout.spacing = ButtonSpacing;
-        bcLayout.padding = new RectOffset((int)(HorizontalPaddingPercentage/100f * Size.x * ScaleFactorX), (int)(HorizontalPaddingPercentage/100f * Size.x * ScaleFactorX), (int)(TopPadding * ScaleFactorY), 0);
+        bcLayout.padding = new RectOffset(
+            (int)(HorizontalPaddingPercentage / 100f * Size.x * ScaleFactorX),
+            (int)(HorizontalPaddingPercentage / 100f * Size.x * ScaleFactorX),
+            (int)(TopPadding * ScaleFactorY),
+            (int)(BottomPadding * ScaleFactorY)
+        );
         buttonContainer.transform.SetParent(obj, false);
         bcRect.anchorMin = new Vector2(0, 1);
         bcRect.anchorMax = new Vector2(1, 1);
-        bcRect.sizeDelta = new Vector2(0, (ButtonHeight+TopPadding)*ScaleFactorY);
+        bcRect.sizeDelta = new Vector2(
+            0,
+            (ButtonHeight + TopPadding + BottomPadding) * ScaleFactorY
+        );
         bcRect.anchoredPosition = new Vector2(0, bcRect.sizeDelta.y / -2);
 
         if(Tabs!=null)
@@ -93,7 +102,12 @@ public class NavigationUIBlueprintV01 : UIBlueprint
             for (var i = 0; i < ChildrenWithButtons.Count; i++)
                 try { ChildrenWithButtons[i].Render(theme, fontTheme, bcRect); } catch (Exception e) { LogError(e); }
         
-        ExecuteInTicks(() => { try { _buttons[_activeTab].GetComponent<Button>().interactable = false; } catch { } },1);
+        for (var i = 0; i < _buttons.Count; i++)
+        {
+            var button = _buttons[i].GetComponent<Button>();
+            if (button != null)
+                button.interactable = i != _activeTab;
+        }
     }
 
     private void SetActiveTab(int index)
