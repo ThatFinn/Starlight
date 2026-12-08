@@ -859,6 +859,8 @@ public class StarlightEntryPoint : MelonMod
     
     public override void OnUpdate()
     {
+        StarlightLogManager.RaiseWaiting();
+
         try
         {
             if (BaseUIAddSliders.Count > 0)
