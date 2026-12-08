@@ -109,9 +109,9 @@ public class StarlightThemeMenu : StarlightMenu
                     wrapMode = TextureWrapMode.Clamp
                 };
 
-                texture.SetPixel(0, 0, uiTheme.PrimaryColor);
-                texture.SetPixel(1, 0, uiTheme.AccentColor);
-                texture.SetPixel(2, 0, uiTheme.SecondaryColor);
+                texture.SetPixel(0, 0, Opaque(uiTheme.PrimaryColor));
+                texture.SetPixel(1, 0, Opaque(uiTheme.AccentColor));
+                texture.SetPixel(2, 0, Opaque(uiTheme.SecondaryColor));
 
                 texture.Apply();
 
@@ -126,6 +126,14 @@ public class StarlightThemeMenu : StarlightMenu
             }
         }
     }
+
+    private static Color Opaque(Color color)
+    {
+        var result = Color.Lerp(Color.gray, color, color.a);
+        result.a = 1f;
+        return result;
+    }
+
     protected override void OnLateAwake()
     {
         _entryTemplate = transform.GetObjectRecursively<GameObject>("ThemeSelectorEntryRec");

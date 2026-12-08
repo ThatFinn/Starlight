@@ -80,13 +80,6 @@ public class InputUIBlueprintV01 : UIBlueprint
         inputField.enabled = false;
         inputField.enabled = true;
         
-        inputField.targetGraphic?.CrossFadeColor(
-            inputField.colors.selectedColor,
-            0f,
-            true,
-            true
-        );
-        
         if(OnValueChanged!=null) inputField.onValueChanged.AddListener(OnValueChanged);
         if(OnEndEdit!=null) inputField.onEndEdit.AddListener(OnEndEdit);
         if(OnSelect!=null) inputField.onSelect.AddListener(OnSelect);
