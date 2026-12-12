@@ -64,10 +64,19 @@ internal static class StarlightSaveManager
     internal static void Load()
     {
 
+        keepFile = false;
+
         if (!File.Exists(configPath)) data = new StarlightSaveData();
         else try
             {
-                data = JsonConvert.DeserializeObject<StarlightSaveData>(File.ReadAllText(configPath), JsonSerializerSettings);
+                string text = null;
+
+                if (!Retry(() => text = File.ReadAllText(configPath)))
+                {
+                    keepFile = true;
+                    data = new StarlightSaveData();
+                }
+                else data = JsonConvert.DeserializeObject<StarlightSaveData>(text, JsonSerializerSettings);
             }
             catch (Exception e)
             {
@@ -101,8 +110,34 @@ internal static class StarlightSaveManager
         Save();
     }
 
-    internal static void Save() { File.WriteAllText(configPath,JsonConvert.SerializeObject(data, Formatting.Indented)); }
-    
+    private static bool keepFile;
+
+    internal static void Save()
+    {
+        if (keepFile) return;
+
+        var text = JsonConvert.SerializeObject(data, Formatting.Indented);
+
+        if (!Retry(() => File.WriteAllText(configPath, text)))
+            Log("Starlight save data could not be written, the file is in use");
+    }
+
+    private static bool Retry(Action access)
+    {
+        for (var attempt = 0; attempt < 10; attempt++)
+        {
+            try
+            {
+                access();
+                return true;
+            }
+            catch (IOException) { System.Threading.Thread.Sleep(50); }
+            catch (UnauthorizedAccessException) { System.Threading.Thread.Sleep(50); }
+        }
+
+        return false;
+    }
+
     static string configPath => Path.Combine(StarlightEntryPoint.dataPath, "starlight.data");
     
     [System.Serializable]

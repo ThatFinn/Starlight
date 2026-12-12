@@ -96,6 +96,10 @@ internal static class BackupBeforeDeletePatch
     internal static class DeleteGameDataPatch
     {
         internal static void Prefix(string fileName) => Backup(fileName);
+
+        [HarmonyFinalizer]
+        internal static Exception Finalizer(Exception __exception)
+            => __exception?.Message.Contains("No file found to delete") == true ? null : __exception;
     }
 
     [HarmonyPatch(typeof(FileStorageProvider), nameof(FileStorageProvider.DeleteGamesData))]
