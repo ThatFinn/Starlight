@@ -727,7 +727,7 @@ public class StarlightEntryPoint : MelonMod
 
         if (sceneName == "MainMenuUI")
         {
-            StarlightSaveManager.inGameData = null;
+            StarlightSaveManager.inGameData = new StarlightCustomInGameData();
             MainMenuLoaded = true;
             UIDisplayInteractableOnInteractPatch.takeOverNextUI = false;
             try //Fixes compatibility with UE
