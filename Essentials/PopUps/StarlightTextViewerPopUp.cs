@@ -64,6 +64,6 @@ public class StarlightTextViewerPopUp : StarlightPopUp
     protected override void OnUpdate()
     {
         if (LKey.Escape.OnKeyDown())
-            Close();
+            OnCloseUIPressed();
     }
 }

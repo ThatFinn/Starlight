@@ -136,9 +136,12 @@ public class StarlightConfirmationViewerPopUp : StarlightPopUp
     protected override void OnUpdate()
     {
         if (LKey.Escape.OnKeyDown())
-        {
-            if(_escapeAction!=null) _escapeAction.Invoke();
-            Close();
-        }
+            OnCloseUIPressed();
+    }
+
+    public override void OnCloseUIPressed()
+    {
+        if (_escapeAction != null) _escapeAction.Invoke();
+        Close();
     }
 }

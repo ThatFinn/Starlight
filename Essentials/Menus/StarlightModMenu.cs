@@ -29,6 +29,7 @@ internal class StarlightModMenu : StarlightMenu
     private static RectTransform _openThing;
     private static int _listeningType;
     private static System.Action<int> _listeningAction = null;
+    private static int listenEndedFrame = -1;
     private static bool _warningEnabled = false;
     public new static GameObject GetMenuRootObject()
     {
@@ -488,6 +489,8 @@ internal class StarlightModMenu : StarlightMenu
         Destroy(_openThing.gameObject);
     }
     
+    protected internal override bool controllerNavigation => base.controllerNavigation && _listeningAction == null && listenEndedFrame != Time.frameCount;
+
     public override void OnCloseUIPressed()
     {
         if (_listeningAction != null) return;
@@ -512,6 +515,12 @@ internal class StarlightModMenu : StarlightMenu
         {
             if (_listeningAction != null)
                 _listeningAction.Invoke(0);
+        }
+
+        if (_listeningAction != null && Gamepad.current?.buttonEast.wasPressedThisFrame == true)
+        {
+            listenEndedFrame = Time.frameCount;
+            _listeningAction.Invoke(0);
         }
     }
 

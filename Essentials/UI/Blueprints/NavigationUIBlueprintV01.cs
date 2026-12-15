@@ -10,6 +10,8 @@ public class NavigationUIBlueprintV01 : UIBlueprint
     private int _activeTab;
     private List<RectTransform> _panels = new();
     private List<RectTransform> _buttons = new();
+    private RectTransform _bar;
+    private static readonly List<NavigationUIBlueprintV01> Rendered = new();
     public Vector2 TabSize = new(1330,300);
     public float ButtonHeight = 80f;
     public float TopPadding = 20f;
@@ -62,6 +64,9 @@ public class NavigationUIBlueprintV01 : UIBlueprint
             (ButtonHeight + TopPadding + BottomPadding) * ScaleFactorY
         );
         bcRect.anchoredPosition = new Vector2(0, bcRect.sizeDelta.y / -2);
+        _bar = bcRect;
+        Rendered.RemoveAll(navigation => !navigation._bar);
+        Rendered.Add(this);
 
         if(Tabs!=null)
             for (var i = 0; i < Tabs.Count; i++)
@@ -116,6 +121,54 @@ public class NavigationUIBlueprintV01 : UIBlueprint
 
             button.OnDeselect(null);
         }
+    }
+
+    /// <summary>
+    /// Whether a control sits in the button bar of a rendered navigation
+    /// </summary>
+    internal static bool IsTabButton(Transform control)
+    {
+        foreach (var navigation in Rendered)
+            if (navigation._bar && control.parent == navigation._bar)
+                return true;
+
+        return false;
+    }
+
+    /// <summary>
+    /// Moves the outermost shown navigation under a root by some tabs
+    /// </summary>
+    /// <returns> False when there is no such navigation or no tab that way </returns>
+    internal static bool ShiftTab(Transform root, int by)
+    {
+        Rendered.RemoveAll(navigation => !navigation._bar);
+
+        NavigationUIBlueprintV01 outermost = null;
+        var depth = int.MaxValue;
+
+        foreach (var navigation in Rendered)
+        {
+            if (!navigation._bar.gameObject.activeInHierarchy || !navigation._bar.IsChildOf(root)) continue;
+
+            var level = 0;
+
+            for (var parent = navigation._bar.parent; parent; parent = parent.parent)
+                level++;
+
+            if (level >= depth) continue;
+
+            outermost = navigation;
+            depth = level;
+        }
+
+        if (outermost == null) return false;
+
+        var target = outermost._activeTab + by;
+
+        if (target < 0 || target >= outermost._buttons.Count || !outermost._buttons[target]) return false;
+
+        outermost.SetActiveTab(target);
+        return true;
     }
 
     private void SetActiveTab(int index)

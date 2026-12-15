@@ -1,4 +1,6 @@
+using Starlight.Enums;
 using Starlight.Enums.Sounds;
+using Starlight.Managers;
 using UnityEngine.UI;
 
 namespace Starlight.UI.Blueprints;
@@ -13,6 +15,7 @@ public class ButtonUIBlueprintV01 : UIBlueprint
     public bool Interactable = true;
     public bool UseClickSound = true;
     public MenuSound ClickSound = MenuSound.Click;
+    public ControllerRole ControllerRole = ControllerRole.None;
 
     protected override void OnRender(UITheme theme, FontTheme fontTheme, RectTransform obj)
     {
@@ -33,6 +36,8 @@ public class ButtonUIBlueprintV01 : UIBlueprint
             button.onClick.AddListener((SystemAction)(() => { OnClickButton.Invoke(button); }));
         if (UseClickSound)
             button.onClick.AddListener((SystemAction)(() => AudioEUtil.PlaySound(ClickSound)));
+        if (ControllerRole != ControllerRole.None)
+            StarlightControllerManager.Register(button, ControllerRole);
     }
 
     protected override void AfterRenderChildren(UITheme theme, FontTheme fontTheme, RectTransform obj)

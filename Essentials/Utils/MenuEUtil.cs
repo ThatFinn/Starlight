@@ -6,6 +6,7 @@ using Starlight.Enums;
 using Starlight.Managers;
 using Starlight.Storage;
 using Starlight.UI;
+using UnityEngine.EventSystems;
 
 namespace Starlight.Utils;
 
@@ -182,6 +183,48 @@ public static class MenuEUtil
             return false;
         }
     }
+    private static int closeUIFrame = -1;
+
+    /// <summary>
+    /// Handles escape or back for the open menu
+    /// </summary>
+    internal static void PressCloseUI()
+    {
+        if (closeUIFrame == Time.frameCount) return;
+
+        closeUIFrame = Time.frameCount;
+
+        if (StarlightKeybindManager.Capturing != null)
+        {
+            StarlightKeybindManager.CancelCapture();
+            return;
+        }
+
+        var menu = GetOpenMenu();
+
+        if (menu == null) return;
+
+        if (isAnyPopUpOpen)
+        {
+            menu.OnCloseUIPressed();
+            return;
+        }
+
+        var selected = EventSystem.current ? EventSystem.current.currentSelectedGameObject : null;
+        var field = selected ? selected.GetComponent<TMP_InputField>() : null;
+
+        if (field != null && field.isFocused && selected.transform.IsChildOf(menu.transform))
+        {
+            field.DeactivateInputField();
+            SteamEUtil.CloseKeyboard();
+            return;
+        }
+
+        if (StarlightControllerManager.PressBack(menu.transform)) return;
+
+        menu.OnCloseUIPressed();
+    }
+
     public static void CloseOpenPopUps()
     {
         try

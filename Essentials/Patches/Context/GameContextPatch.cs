@@ -166,8 +166,7 @@ internal class GameContextPatch
             if(LookupEUtil.CloseInput != null)
                 LookupEUtil.CloseInput.add_Performed((System.Action<InputEventData>)((_) =>
                 {
-                    var menu = MenuEUtil.GetOpenMenu();
-                    if(menu!=null) menu.OnCloseUIPressed();
+                    MenuEUtil.PressCloseUI();
                     try
                     {
                         var allow = true;

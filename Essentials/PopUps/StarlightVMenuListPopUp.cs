@@ -92,6 +92,6 @@ public class StarlightVMenuListPopUp : StarlightPopUp
     protected override void OnUpdate()
     {
         if (LKey.Escape.OnKeyDown())
-            Close();
+            OnCloseUIPressed();
     }
 }

@@ -71,6 +71,8 @@ public abstract class StarlightMenu : MonoBehaviour
     {
     }
 
+    protected internal virtual bool controllerNavigation => openActions.Contains(MenuActions.OverrideInput);
+
     [HideFromIl2Cpp] protected FontTheme currentFontTheme => StarlightSaveManager.data.fonts[this.GetMenuIdentifier().saveKey].GetFontTheme();
     [HideFromIl2Cpp] protected UITheme currentTheme => StarlightSaveManager.data.themes[this.GetMenuIdentifier().saveKey].GetTheme();
     public virtual void ApplyFont(TMP_FontAsset font)

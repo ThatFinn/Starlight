@@ -36,11 +36,12 @@ public static class StarlightPackageManager
         var assembly = melonBase.MelonAssembly.Assembly;
         if (StarlightEntryPoint.Expansions.Keys.Any(a => a == assembly))
             return null;
+        var author = melonBase is StarlightEntryPoint ? BuildInfo.Author : melonBase.Info.Author;
         var info = new StarlightPackageInfo()
         {
-            ID = "melon." + TruncateForID(melonBase.Info.Author) + "." + TruncateForID(melonBase.Info.Name),
+            ID = "melon." + TruncateForID(author) + "." + TruncateForID(melonBase.Info.Name),
             Name = melonBase.Info.Name,
-            Author = melonBase.Info.Author,
+            Author = author,
             Version = melonBase.Info.Version,
             DLLName = new FileInfo(assembly.Location).Name,
             MainClass = melonBase,

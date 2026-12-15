@@ -82,6 +82,8 @@ public abstract class StarlightPopUp : MonoBehaviour
         OnUpdate();
     }
     
+    public virtual void OnCloseUIPressed() => Close();
+
     protected virtual void OnOpen()
     {
         

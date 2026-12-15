@@ -37,6 +37,7 @@ public static class BuildInfo
     public const string Description = "Essential stuff for Slime Rancher 2";
     public const string Author = "ThatFinn";
     public const string CoAuthors = "Shark (py8)";
+    public const string ShownAuthors = Author + " & " + CoAuthors;
     public const string Contributors = "PinkTarr, shizophrenicgopher, Atmudia";
     public const string CodeVersion = "5.0.0";
     public const string DownloadLink = "https://starlight.sr2.dev/";
@@ -333,8 +334,6 @@ public class StarlightEntryPoint : MelonMod
                 }));
         if (!_prefs.HasEntry("enableMarketViewer"))
             _prefs.AddEntry("enableMarketViewer", true, "Show Market Viewer next to Market",null);
-        if (!_prefs.HasEntry("skipEngagementPrompt"))
-            _prefs.AddEntry("skipEngagementPrompt", false, "Skip 'Press any button to continue' on startup","WARNING: This breaks controller and keyboard input in the main menu", false,true);
         
         if (!_prefs.HasEntry("mLLogToStarlightLog"))
             _prefs.AddEntry("mLLogToStarlightLog", false, "Send MLLogs to console",null, false, false);
@@ -417,9 +416,6 @@ public class StarlightEntryPoint : MelonMod
         if (!string.IsNullOrWhiteSpace(trace))
         {
             toDisplay += "\n" + trace;
-            if (message.StartsWith("Coroutine couldn't be started because the the game object 'EngagementPrompt' is inactive!") &&
-                trace.StartsWith("MonomiPark.SlimeRancher.Platform.StandaloneContext:InitializePlatformForCurrentUser"))
-                return;
         }
 
         toDisplay = Regex.Replace(toDisplay, @"\[INFO]\s|\[ERROR]\s|\[WARNING]\s", "");
@@ -893,6 +889,9 @@ public class StarlightEntryPoint : MelonMod
                 BaseUIAddSliders.Remove(ui);
             }
 
+            try { StarlightInputDeviceManager.Update(); }
+            catch (Exception e) { LogError(e); }
+
             if (MenusFinished)
             {
                 try
@@ -905,16 +904,16 @@ public class StarlightEntryPoint : MelonMod
                 try
                 {
                     if (LKey.Escape.OnKeyDown())
-                    {
-                        var menu = MenuEUtil.GetOpenMenu();
-                        if (menu != null) menu.OnCloseUIPressed();
-                    }
+                        MenuEUtil.PressCloseUI();
                 }
                 catch (Exception e) { LogError(e); }
                 try { StarlightCommandManager.Update(); }
                 catch (Exception e) { LogError(e); }
 
                 try { StarlightKeybindManager.Update(); }
+                catch (Exception e) { LogError(e); }
+
+                try { StarlightControllerManager.Update(); }
                 catch (Exception e) { LogError(e); }
 
                 if (DevMode.HasFlag())
