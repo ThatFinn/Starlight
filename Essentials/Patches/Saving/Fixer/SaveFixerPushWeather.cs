@@ -8,7 +8,7 @@ namespace Starlight.Patches.Saving.Fixer;
 /// Takes weather that no longer exists out of a save
 /// </summary>
 [HarmonyPriority(-99999999)]
-[HarmonyPatch(typeof(GameModelPushHelpers), nameof(GameModelPushHelpers.PushWeather))]
+[HarmonyPatch(typeof(WeatherModel), nameof(WeatherModel.Push))]
 internal static class SaveFixerPushWeather
 {
     private static bool UnknownPattern(int id, ILoadReferenceTranslation r)
@@ -23,7 +23,7 @@ internal static class SaveFixerPushWeather
         catch (Exception) { return true; }
     }
 
-    internal static void Prefix(GameModel gameModel, WeatherV01 persistence, ILoadReferenceTranslation loadReferenceTranslation)
+    internal static void Prefix(WeatherV01 persistence, ILoadReferenceTranslation lookups)
     {
         if (StarlightEntryPoint.disableFixSaves || persistence?.Entries == null) return;
 
@@ -43,8 +43,8 @@ internal static class SaveFixerPushWeather
                     {
                         var entry = forecast[i];
 
-                        if (entry != null && !UnknownPattern(entry.PatternID, loadReferenceTranslation) &&
-                            !UnknownState(entry.StateID, loadReferenceTranslation))
+                        if (entry != null && !UnknownPattern(entry.PatternID, lookups) &&
+                            !UnknownState(entry.StateID, lookups))
                             continue;
 
                         forecast.RemoveAt(i);
@@ -52,8 +52,8 @@ internal static class SaveFixerPushWeather
                     }
                 }
 
-                removed += RemovePairs(zone.StateCompletionTimeIDs, zone.StateCompletionTimes, id => UnknownState(id, loadReferenceTranslation));
-                removed += RemovePairs(zone.PatternCompletionTimeIDs, zone.PatternCompletionTimes, id => UnknownPattern(id, loadReferenceTranslation));
+                removed += RemovePairs(zone.StateCompletionTimeIDs, zone.StateCompletionTimes, id => UnknownState(id, lookups));
+                removed += RemovePairs(zone.PatternCompletionTimeIDs, zone.PatternCompletionTimes, id => UnknownPattern(id, lookups));
             }
         }
         catch (Exception e) { LogError(e); }
