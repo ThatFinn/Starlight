@@ -113,6 +113,16 @@ internal class GameContextPatch
 
             }
             if (AddCheatMenuButton.HasFlag()) CheatMenuButton = new CustomPauseMenuButton(AddTranslationFromStarlight("buttons.cheatmenu.label", "b.button_cheatmenu_starlight", "UI"), 4, (SystemAction)(() => { MenuEUtil.GetMenu<StarlightCheatMenu>().Open(); }));
+
+            if (EnableConsole.HasFlag() && InjectPauseButtons.HasFlag())
+                new CustomPauseMenuButton(AddTranslationFromStarlight("buttons.console.label", "b.button_console_starlight", "UI"), 5, (SystemAction)(() =>
+                {
+                    var pause = sceneContext ? sceneContext.PauseMenuDirector : null;
+
+                    if (pause && pause.IsPaused()) pause.UnPauseGame();
+
+                    ExecuteInTicks(() => MenuEUtil.GetMenu<StarlightConsole>().Open(), 1);
+                }));
             new CustomPauseMenuButton(AddTranslationFromStarlight("buttons.debugplayer.label", "b.debug_player_starlight", "UI"), 3, (SystemAction)(StarlightDebugUI.DebugStatsManager.TogglePlayerDebugUI));
             if (AddMockOptionsUIButtons.HasFlag())
             {

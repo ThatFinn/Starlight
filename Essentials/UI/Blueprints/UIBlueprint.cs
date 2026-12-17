@@ -24,7 +24,7 @@ public abstract class UIBlueprint
         }
     }
 
-    public static float ScaleFactor => Screen.height / CanvasScale / 1080f;
+    public static float ScaleFactor => Mathf.Min(Screen.height / CanvasScale / 1080f, Screen.width / CanvasScale / 1920f);
     internal static float ScaleFactorY => ScaleFactor;
     internal static float ScaleFactorX => ScaleFactor;
     [Obsolete("Please use Name instead")]public string mame = null;

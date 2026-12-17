@@ -45,6 +45,8 @@ internal static class StarlightControllerManager
     private static EventSystem quietedSystem;
     private static bool quietedSent;
     private static RectTransform frame;
+    private static RectTransform grabMark;
+    private static Slider grabbed;
     private static TMP_InputField pendingField;
     private static TMP_InputField keyboardField;
     private static TMP_InputField.OnValidateInput keptValidation;
@@ -63,7 +65,7 @@ internal static class StarlightControllerManager
             return;
         }
 
-        if (!menu.controllerNavigation)
+        if (!menu.controllerNavigation && !TopPopUp())
         {
             heldDirection = Vector2Int.zero;
             MuteKeyScrolling(false);
@@ -88,6 +90,7 @@ internal static class StarlightControllerManager
 
         if (!usingPad || pad == null)
         {
+            grabbed = null;
             heldDirection = Vector2Int.zero;
             MuteKeyScrolling(false);
             HideFrame();
@@ -143,10 +146,14 @@ internal static class StarlightControllerManager
 
         var field = selected.GetComponent<TMP_InputField>();
         var editing = field != null && field.isFocused;
+        var slider = selected.TryCast<Slider>();
+
+        if (grabbed != null && grabbed != slider) grabbed = null;
 
         if (pad.buttonEast.wasPressedThisFrame)
         {
-            if (editing) StopEditing(field);
+            if (grabbed != null) grabbed = null;
+            else if (editing) StopEditing(field);
             else if (popUp) popUp.OnCloseUIPressed();
             else MenuEUtil.PressCloseUI();
 
@@ -158,6 +165,8 @@ internal static class StarlightControllerManager
 
         if (flip != 0)
         {
+            grabbed = null;
+
             if (editing) StopEditing(field);
 
             FlipPage(system, scope, flip);
@@ -167,7 +176,12 @@ internal static class StarlightControllerManager
 
         if (pad.buttonSouth.wasPressedThisFrame)
         {
-            if (field == null) Submit(system, selected);
+            if (slider != null)
+            {
+                grabbed = grabbed == null ? slider : null;
+                AudioEUtil.PlaySound(MenuSound.Click);
+            }
+            else if (field == null) Submit(system, selected);
             else if (editing) StopEditing(field);
             else pendingField = field;
 
@@ -179,6 +193,7 @@ internal static class StarlightControllerManager
 
         if (by != 0 && NavigationUIBlueprintV01.ShiftTab(scope, by))
         {
+            grabbed = null;
             AudioEUtil.PlaySound(MenuSound.SelectCategory);
             LastSelected.Remove(scopeId);
             LastSpot.Remove(scopeId);
@@ -193,8 +208,11 @@ internal static class StarlightControllerManager
         {
             if (editing) StopEditing(field);
 
-            if (!Slide(selected, direction))
+            if (grabbed != null && Along(grabbed, direction)) Slide(grabbed, direction);
+            else
             {
+                grabbed = null;
+
                 var next = Neighbour(selected, direction, scope);
 
                 if (next != null)
@@ -212,6 +230,8 @@ internal static class StarlightControllerManager
         LastSpot[scopeId] = Bounds(selected.transform);
         UpdateFrame(selected);
     }
+
+    internal static void OpenKeyboard(TMP_InputField field) => StartEditing(field);
 
     private static void StartEditing(TMP_InputField field)
     {
@@ -424,6 +444,7 @@ internal static class StarlightControllerManager
     {
         usingPad = false;
         heldDirection = Vector2Int.zero;
+        grabbed = null;
         pendingField = null;
         CloseKeyboard();
         MuteKeyScrolling(false);
@@ -565,12 +586,36 @@ internal static class StarlightControllerManager
             var along = sideways ? (rect.center.x - start.center.x) * direction.x : (rect.center.y - start.center.y) * direction.y;
 
             if (along <= 1f) continue;
-            if (sideways && Gap(start.yMin, start.yMax, rect.yMin, rect.yMax) > 0f) continue;
 
             ahead.Add((control, rect, along));
         }
 
-        if (ahead.Count == 0) return null;
+        var lined = ahead.FindAll(entry => Across(start, entry.Rect, sideways) <= 0f);
+
+        if (lined.Count == 0)
+        {
+            if (sideways && NavigationUIBlueprintV01.IsTabButton(from.transform)) return null;
+
+            Selectable near = null;
+            var nearAcross = float.MaxValue;
+            var nearAlong = float.MaxValue;
+
+            foreach (var entry in ahead)
+            {
+                var across = Across(start, entry.Rect, sideways);
+                var reach = sideways ? Gap(start.xMin, start.xMax, entry.Rect.xMin, entry.Rect.xMax) * 0.75f : start.width * 1.5f;
+
+                if (across > reach || across > nearAcross || (across == nearAcross && entry.Along >= nearAlong)) continue;
+
+                near = entry.Control;
+                nearAcross = across;
+                nearAlong = entry.Along;
+            }
+
+            return near;
+        }
+
+        ahead = lined;
 
         if (sideways)
         {
@@ -611,6 +656,9 @@ internal static class StarlightControllerManager
     /// How far a rect's near edge lies past the selection's, up or down
     /// </summary>
     private static float Edge(Rect from, Rect to, int up) => up > 0 ? to.yMin - from.yMax : from.yMin - to.yMax;
+
+    private static float Across(Rect from, Rect to, bool sideways) =>
+        sideways ? Gap(from.yMin, from.yMax, to.yMin, to.yMax) : Gap(from.xMin, from.xMax, to.xMin, to.xMax);
 
     private static float Gap(float minA, float maxA, float minB, float maxB)
     {
@@ -670,7 +718,6 @@ internal static class StarlightControllerManager
     private static void Submit(EventSystem system, Selectable control)
     {
         var data = new BaseEventData(system);
-
         var button = control.TryCast<Button>();
 
         if (button != null)
@@ -692,6 +739,13 @@ internal static class StarlightControllerManager
         if (dropdown != null) dropdown.OnSubmit(data);
     }
 
+    private static bool Along(Slider slider, Vector2Int direction)
+    {
+        var horizontal = slider.direction is Slider.Direction.LeftToRight or Slider.Direction.RightToLeft;
+
+        return horizontal ? direction.x != 0 : direction.y != 0;
+    }
+
     private static bool Slide(Selectable control, Vector2Int direction)
     {
         var slider = control.TryCast<Slider>();
@@ -706,8 +760,11 @@ internal static class StarlightControllerManager
         if (reversed) sign = -sign;
 
         var step = slider.wholeNumbers ? 1f : (slider.maxValue - slider.minValue) / SliderSteps;
+        var moved = Mathf.Clamp(slider.value + (sign * step), slider.minValue, slider.maxValue);
 
-        slider.value += sign * step;
+        if (Mathf.Approximately(moved, slider.value)) return false;
+
+        slider.value = moved;
         return true;
     }
 
@@ -833,6 +890,7 @@ internal static class StarlightControllerManager
         var padding = FramePadding * UIBlueprint.ScaleFactor * 2f;
 
         frame.gameObject.SetActive(true);
+        grabMark.gameObject.SetActive(grabbed != null);
         frame.SetAsLastSibling();
         frame.localPosition = rect.center;
         frame.sizeDelta = rect.size + new Vector2(padding, padding);
@@ -858,6 +916,16 @@ internal static class StarlightControllerManager
 
         Border(rect, 0f, edge + width, new Color(0f, 0f, 0f, 0.6f));
         Border(rect, edge, width, Color.white);
+
+        grabMark = new GameObject("Grabbed").AddComponent<RectTransform>();
+        grabMark.SetParent(rect, false);
+        grabMark.anchorMin = Vector2.zero;
+        grabMark.anchorMax = Vector2.one;
+        grabMark.offsetMin = Vector2.zero;
+        grabMark.offsetMax = Vector2.zero;
+
+        Border(grabMark, edge, width, new Color(1f, 0.75f, 0.2f));
+        grabMark.gameObject.SetActive(false);
 
         return rect;
     }

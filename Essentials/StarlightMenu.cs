@@ -171,16 +171,21 @@ public abstract class StarlightMenu : MonoBehaviour
     }
 
     private bool _closing;
+
+    private bool _wantsOpen;
+
     public new void Close()
     {
         _closing = true;
+        _wantsOpen = false;
         if (_changedOpenState) return;
         if (_inActive) return;
         if (!isOpen) return;
         MenuEUtil.MenuBlock.SetActive(false);
         gameObject.SetActive(false);
         _changedOpenState = true;
-        foreach (StarlightPopUp popUp in MenuEUtil.OpenPopUps) popUp.Close();
+        foreach (StarlightPopUp popUp in MenuEUtil.OpenPopUps.ToArray())
+            if (popUp) popUp.Close();
         (StarlightEntryPoint.Menus[this]["closeActions"] as List<MenuActions>).DoMenuActions();
         try
         {
@@ -239,7 +244,9 @@ public abstract class StarlightMenu : MonoBehaviour
         MenuEUtil.MenuBlock.SetActive(true);
         gameObject.SetActive(true);
         _changedOpenState = true;
-        ExecuteInTicks((() => { gameObject.SetActive(true);}), 1);
+        _wantsOpen = true;
+
+        ExecuteInTicks((() => { if (_wantsOpen) gameObject.SetActive(true); }), 1);
         (StarlightEntryPoint.Menus[this]["openActions"] as List<MenuActions>).DoMenuActions();
         try { OnOpen(); }catch (Exception e) { LogError(e); }
         foreach (var pair in ToTranslate) pair.Key.text = (Tr(pair.Value));

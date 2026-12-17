@@ -1,6 +1,7 @@
 ﻿KEYS,en,de
 buttons.mods.label,"Mods",Modifikationen
 buttons.cheatmenu.label,"Cheat Menu",Schummelmenü
+buttons.console.label,"Console",Konsole
 buttons.debugplayer.label,"Debug Info",Debuginformationen
 buttons.thememenu.label,"Theme Menu",Designmenü
 console.title,"Console","Konsole"

@@ -45,13 +45,6 @@ public class InputUIBlueprintV01 : UIBlueprint
         inputRect.offsetMax = Vector2.zero;
         inputRect.anchoredPosition = Vector2.zero;
         
-        var textArea = inputObject.transform.Find("Text Area") as RectTransform;
-        if (textArea != null && Margins.HasValue)
-        {
-            textArea.offsetMin = new Vector2(Margins.Value.x, Margins.Value.w);
-            textArea.offsetMax = new Vector2(-Margins.Value.z, -Margins.Value.y);
-        }
-        
         var inputField = inputObject.GetComponent<TMP_InputField>();
         inputField.contentType = ContentType;
         inputField.text = DefaultValue;
@@ -79,6 +72,14 @@ public class InputUIBlueprintV01 : UIBlueprint
         
         inputField.enabled = false;
         inputField.enabled = true;
+
+        if (inputObject.transform.Find("Text Area") is RectTransform textArea)
+        {
+            var margins = (Margins ?? new Vector4(10, 7, 10, 6)) * ScaleFactor;
+
+            textArea.offsetMin = new Vector2(margins.x, margins.w);
+            textArea.offsetMax = new Vector2(-margins.z, -margins.y);
+        }
         
         if(OnValueChanged!=null) inputField.onValueChanged.AddListener(OnValueChanged);
         if(OnEndEdit!=null) inputField.onEndEdit.AddListener(OnEndEdit);

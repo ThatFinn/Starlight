@@ -167,7 +167,14 @@ public static class MenuEUtil
         return new List<StarlightMenuTheme>();
     }
 
-    public static bool isAnyPopUpOpen => OpenPopUps.Count != 0;
+    public static bool isAnyPopUpOpen
+    {
+        get
+        {
+            OpenPopUps.RemoveAll(popUp => popUp == null || !popUp);
+            return OpenPopUps.Count != 0;
+        }
+    }
     public static bool isAnyMenuOpen
     {
         get
@@ -238,6 +245,8 @@ public static class MenuEUtil
                 }
             }
         } catch { }
+
+        OpenPopUps.Clear();
     }
     public static void CloseOpenMenu()
     {

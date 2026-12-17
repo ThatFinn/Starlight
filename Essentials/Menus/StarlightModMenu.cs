@@ -486,7 +486,9 @@ internal class StarlightModMenu : StarlightMenu
 
     protected override void OnClose()
     {
-        Destroy(_openThing.gameObject);
+        if (_openThing) Destroy(_openThing.gameObject);
+
+        _openThing = null;
     }
     
     protected internal override bool controllerNavigation => base.controllerNavigation && _listeningAction == null && listenEndedFrame != Time.frameCount;

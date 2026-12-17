@@ -45,6 +45,11 @@ public class StarlightConsole : StarlightMenu
     private Scrollbar _scrollbar;
     private bool _shouldResetTime = false;
     private bool _scrollCompletelyDown;
+    private int _popUpFrame = -10;
+    private bool _padHint;
+
+    private const string PlainHint = "Enter command...";
+    private const string PadHint = "Enter command...   (A type, X execute, Y complete, B close)";
     
     public new static GameObject GetMenuRootObject()
     {
@@ -138,7 +143,7 @@ public class StarlightConsole : StarlightMenu
                 Anchors = new Vector4(0, 0, 1, 0),
                 Pivot = new (0.5f, 0f),
                 Size = new (0, InputHeight),
-                PlaceHolderContent = "Enter command...",
+                PlaceHolderContent = _padHint ? PadHint : PlainHint,
                 CustomPlaceHolderColor = Color.white,
                 FontSize = 15.5f,
                 Margins = new Vector4(5, 0, 5, 0),
@@ -390,7 +395,7 @@ public class StarlightConsole : StarlightMenu
             DestroyImmediate(ConsoleContent.GetChild(0).gameObject);
         } catch { }
 
-        _commandInput.ActivateInputField();
+        if (!MenuEUtil.isAnyPopUpOpen) _commandInput.ActivateInputField();
         if (_scrollCompletelyDown)
             if (_scrollbar.value != 0)
             {
@@ -398,33 +403,15 @@ public class StarlightConsole : StarlightMenu
                 _scrollCompletelyDown = false;
             }
 
-        if (LKey.Tab.OnKeyDown())
-        {
-            if (_autoCompleteContent.childCount != 0)
-                try
-                {
-                    _autoCompleteContent.GetChild(_selectedAutoComplete).GetComponent<Button>().onClick
-                        .Invoke();
-                    _selectedAutoComplete = 0;
-                }
-                catch { }
-        }
+        if (LKey.Tab.OnKeyDown()) AcceptAutoComplete();
 
         if (LKey.Enter.OnKeyDown())
             if (_commandInput.text != "")
                 Execute();
 
-        if (_commandHistoryIdx != -1 && !_autoCompleteScrollView.active)
-        {
-            if (LKey.UpArrow.OnKeyDown())
-            {
-                _commandInput.text = _commandHistory[_commandHistoryIdx];
-                _commandInput.MoveToEndOfLine(false, false);
-                RefreshAutoComplete(_commandInput.text);
-                _commandHistoryIdx -= 1;
-                _autoCompleteScrollView.SetActive(false);
-            }
-        }
+        if (LKey.UpArrow.OnKeyDown()) HistoryBack();
+
+        HandlePad();
 
         if (_autoCompleteContent.childCount != 0 && _autoCompleteScrollView.active)
         {
@@ -466,6 +453,105 @@ public class StarlightConsole : StarlightMenu
         catch
         {
         }
+    }
+
+    private void AcceptAutoComplete()
+    {
+        if (_autoCompleteContent.childCount == 0) return;
+
+        try
+        {
+            _autoCompleteContent.GetChild(_selectedAutoComplete).GetComponent<Button>().onClick.Invoke();
+            _selectedAutoComplete = 0;
+        }
+        catch { }
+    }
+
+    private void HistoryBack()
+    {
+        if (_commandHistoryIdx == -1 || _autoCompleteScrollView.active) return;
+
+        _commandInput.text = _commandHistory[_commandHistoryIdx];
+        _commandInput.MoveToEndOfLine(false, false);
+        RefreshAutoComplete(_commandInput.text);
+        _commandHistoryIdx -= 1;
+        _autoCompleteScrollView.SetActive(false);
+    }
+
+    private void HistoryForward()
+    {
+        var shown = _commandHistoryIdx + 1;
+        var newest = _commandHistory.Count - 1;
+
+        if (shown > newest || _autoCompleteScrollView.active) return;
+
+        if (shown == newest)
+        {
+            _commandHistoryIdx = newest;
+            _commandInput.text = "";
+            RefreshAutoComplete(_commandInput.text);
+            _autoCompleteScrollView.SetActive(false);
+            return;
+        }
+
+        _commandHistoryIdx += 1;
+        _commandInput.text = _commandHistory[_commandHistoryIdx + 1];
+        _commandInput.MoveToEndOfLine(false, false);
+        RefreshAutoComplete(_commandInput.text);
+        _autoCompleteScrollView.SetActive(false);
+    }
+
+    private void HandlePad()
+    {
+        var pad = Gamepad.current;
+
+        if (pad != null && PadTouched(pad)) ShowPadHint(true);
+        else if (Keyboard.current?.anyKey.wasPressedThisFrame == true || Mouse.current?.delta.ReadValue().sqrMagnitude > 4f) ShowPadHint(false);
+
+        if (pad == null) return;
+
+        if (MenuEUtil.isAnyPopUpOpen)
+        {
+            _popUpFrame = Time.frameCount;
+            return;
+        }
+
+        if (Time.frameCount - _popUpFrame <= 1) return;
+
+        var suggesting = _autoCompleteContent.childCount != 0 && _autoCompleteScrollView.active;
+
+        if (pad.buttonSouth.wasPressedThisFrame) StarlightControllerManager.OpenKeyboard(_commandInput);
+        else if (pad.buttonWest.wasPressedThisFrame || pad.startButton.wasPressedThisFrame)
+        {
+            if (_commandInput.text != "") Execute();
+        }
+        else if (pad.buttonNorth.wasPressedThisFrame) AcceptAutoComplete();
+        else if (pad.buttonEast.wasPressedThisFrame) Close();
+        else if (pad.dpad.down.wasPressedThisFrame)
+        {
+            if (suggesting) NextAutoComplete();
+            else HistoryForward();
+        }
+        else if (pad.dpad.up.wasPressedThisFrame)
+        {
+            if (suggesting) PrevAutoComplete();
+            else HistoryBack();
+        }
+    }
+
+    private static bool PadTouched(Gamepad pad)
+        => pad.buttonSouth.wasPressedThisFrame || pad.buttonEast.wasPressedThisFrame || pad.buttonWest.wasPressedThisFrame
+           || pad.buttonNorth.wasPressedThisFrame || pad.startButton.wasPressedThisFrame || pad.dpad.ReadValue().sqrMagnitude > 0.5f
+           || pad.leftStick.ReadValue().sqrMagnitude > 0.25f;
+
+    private void ShowPadHint(bool pad)
+    {
+        if (_padHint == pad) return;
+
+        _padHint = pad;
+
+        if (_commandInput && _commandInput.placeholder)
+            _commandInput.placeholder.GetComponent<TextMeshProUGUI>().text = pad ? PadHint : PlainHint;
     }
 
     private const float ArrowRepeatDelay    = 0.4f;

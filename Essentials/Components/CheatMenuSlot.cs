@@ -18,20 +18,38 @@ internal class CheatMenuSlot : MonoBehaviour
     private TextMeshProUGUI _handleText;
     private TextMeshProUGUI _typeButtonText;
     private TMP_InputField _entryInput;
+    private const string RadiantPrefix = "Radiant";
+
     private bool _radiant = false;
     private int _slotID;
+
+    [HideFromIl2Cpp] private string Shown(IdentifiableType type) => (_radiant ? RadiantPrefix : "") + type.GetName().Replace("'","").Replace(" ","");
+
+    [HideFromIl2Cpp] private IdentifiableType Typed(out bool radiant)
+    {
+        var text = _entryInput.text ?? "";
+        var type = LookupEUtil.GetIdentifiableTypeByName(text);
+
+        radiant = false;
+
+        if (type || !text.StartsWith(RadiantPrefix, StringComparison.OrdinalIgnoreCase)) return type;
+
+        radiant = true;
+        return LookupEUtil.GetIdentifiableTypeByName(text[RadiantPrefix.Length..]);
+    }
 
     private void Apply()
     {
         if (_amountSlider.value == 0) { _entryInput.text = ""; InventoryEUtil.ClearSlot(_slotID); AudioEUtil.PlaySound(MenuSound.Error); return; }
-        
-        var type = LookupEUtil.GetIdentifiableTypeByName(_entryInput.text);
+
+        var type = Typed(out var typedRadiant);
         if (!type) { _entryInput.text = ""; InventoryEUtil.ClearSlot(_slotID); _amountSlider.value = 0; AudioEUtil.PlaySound(MenuSound.Error); return; }
+        if(typedRadiant&&!_radiant)
+            ChangeType();
         if(_radiant&&!AllowRadiant(type))
             ChangeType();
         AudioEUtil.PlaySound(MenuSound.Apply);
-        string itemName = type.GetName().Replace("'","").Replace(" ","");
-        _entryInput.text = itemName;
+        _entryInput.text = Shown(type);
         InventoryEUtil.SetStarlightSlotInfo(_slotID,new StarlightSlotItemInfo()
         {
             Count = (int)_amountSlider.value,
@@ -65,11 +83,12 @@ internal class CheatMenuSlot : MonoBehaviour
         {
             if (_amountSlider.value == 0)
                 _amountSlider.value = 1;
-            _entryInput.text = (slot.Definition.SlotTypeGroup.GetAllMembersHashSet().ToNetArray().GetEntryByRefID(value.Split("|")[0]).GetName());
+            var picked = slot.Definition.SlotTypeGroup.GetAllMembersHashSet().ToNetArray().GetEntryByRefID(value.Split("|")[0]);
             var allowRadiant = AllowRadiant(value.Split("|")[0]);
             var useRadiant = value.Split("|")[1] == "true";
             if(_radiant&&(!allowRadiant||!useRadiant)) ChangeType();
             if(!_radiant&&allowRadiant&&useRadiant) ChangeType();
+            _entryInput.text = Shown(picked);
         });
     }
     private bool AllowRadiant(IdentifiableType type)
@@ -94,6 +113,13 @@ internal class CheatMenuSlot : MonoBehaviour
         if (!SupportRadiant.HasFlag()) return false;
         return AllowRadiant(LookupEUtil.identifiableTypes.GetEntryByRefID(input));
     }
+    private void TypePressed()
+    {
+        var type = Typed(out _);
+        ChangeType();
+        if (type) _entryInput.text = Shown(type);
+    }
+
     private void ChangeType()
     {
         if (SupportRadiant.HasFlag())
@@ -119,7 +145,7 @@ internal class CheatMenuSlot : MonoBehaviour
         _handleText = _amountSlider.gameObject.GetObjectRecursively<TextMeshProUGUI>("Text");
         _entryInput = gameObject.GetObjectRecursively<TMP_InputField>("EntryInput");
         _applyButton.onClick.AddListener((SystemAction)(Apply));
-        _typeButton.onClick.AddListener((SystemAction)(ChangeType));
+        _typeButton.onClick.AddListener((SystemAction)(TypePressed));
         _selectButton.onClick.AddListener((SystemAction)(Select));
         _amountSlider.onValueChanged.AddListener((Action<float>)((value) => { _handleText.text = (((int)value).ToString()); }));
         
@@ -128,9 +154,6 @@ internal class CheatMenuSlot : MonoBehaviour
         if(slot.Radiant) ChangeType();
         _amountSlider.maxValue = slot.MaxCount;
         _amountSlider.value = slot.Count;
-        string identName = "";
-        if (slot.Id) identName = slot.Id.GetName().Replace("'","").Replace(" ","");
-        
-        _entryInput.text = identName;
+        _entryInput.text = slot.Id ? Shown(slot.Id) : "";
     }
 }
