@@ -104,6 +104,7 @@ public static class SpawnEUtil
     {
         var landplotRoot = GetNewLandPlotRoot(loc.SceneName);
         var obj = new GameObject(plotKey);
+        obj.SetActive(false);
         var lpl = obj.AddComponent<LandPlotLocation>();
         LandPlotLocations.Add(lpl);
         lpl._id = "plot" + plotKey;
@@ -121,7 +122,7 @@ public static class SpawnEUtil
             ExecuteInTicks(() =>
             {
                 var landPlot = plotObj.GetComponent<LandPlot>();
-                try { sceneContext.GameModel.RegisterLandPlot(lpl._id,obj); }catch { }
+                obj.SetActive(true);
                 //Yes, it's a different key on purpose
                 landPlot.InitModel(sceneContext.GameModel.InitializeLandPlotModel(plotKey));
             },2);
