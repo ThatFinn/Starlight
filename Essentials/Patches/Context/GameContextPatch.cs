@@ -123,7 +123,7 @@ internal class GameContextPatch
 
                     ExecuteInTicks(() => MenuEUtil.GetMenu<StarlightConsole>().Open(), 1);
                 }));
-            new CustomPauseMenuButton(AddTranslationFromStarlight("buttons.debugplayer.label", "b.debug_player_starlight", "UI"), 3, (SystemAction)(StarlightDebugUI.DebugStatsManager.TogglePlayerDebugUI));
+            // new CustomPauseMenuButton(AddTranslationFromStarlight("buttons.debugplayer.label", "b.debug_player_starlight", "UI"), 3, (SystemAction)(StarlightDebugUI.DebugStatsManager.TogglePlayerDebugUI));
             if (AddMockOptionsUIButtons.HasFlag())
             {
                 var testCategory1 = new CustomOptionsUICategory(AddTranslation("AllTheTime"), 4,null, OptionsCategoryVisibleState.AllTheTime);
