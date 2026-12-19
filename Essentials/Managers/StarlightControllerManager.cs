@@ -22,6 +22,11 @@ internal static class StarlightControllerManager
     private const float RepeatRate   = 0.09f;
     private const float ScrollSpeed  = 1400f;
     private const float SliderSteps  = 20f;
+    private const float LongSlider   = 50f;
+    private const float FastAfter    = 1f;
+    private const float FastSteps    = 5f;
+    private const float AreaStep     = 0.01f;
+    private const float AreaSpeed    = 0.7f;
     private const float FrameWidth   = 4f;
     private const float FrameEdge    = 2f;
     private const float FramePadding = 6f;
@@ -32,6 +37,7 @@ internal static class StarlightControllerManager
     private static readonly Dictionary<int, Selectable> LastSelected        = new();
     private static readonly Dictionary<int, Rect> LastSpot                  = new();
     private static readonly List<(Button Button, ControllerRole Role)> Roles = new();
+    private static readonly List<(Selectable Control, System.Action<Vector2> Moved)> Areas = new();
     private static readonly List<ScrollByMenuKeys> Muted                     = new();
 
     private static bool usingPad;
@@ -42,11 +48,12 @@ internal static class StarlightControllerManager
     internal static bool UsingPad => usingPad;
     private static Vector2Int heldDirection;
     private static float nextRepeat;
+    private static float heldSince;
     private static EventSystem quietedSystem;
     private static bool quietedSent;
     private static RectTransform frame;
     private static RectTransform grabMark;
-    private static Slider grabbed;
+    private static Selectable grabbed;
     private static TMP_InputField pendingField;
     private static TMP_InputField keyboardField;
     private static TMP_InputField.OnValidateInput keptValidation;
@@ -148,7 +155,9 @@ internal static class StarlightControllerManager
         var editing = field != null && field.isFocused;
         var slider = selected.TryCast<Slider>();
 
-        if (grabbed != null && grabbed != slider) grabbed = null;
+        var area = AreaOf(selected);
+
+        if (grabbed != null && grabbed != selected) grabbed = null;
 
         if (pad.buttonEast.wasPressedThisFrame)
         {
@@ -176,9 +185,9 @@ internal static class StarlightControllerManager
 
         if (pad.buttonSouth.wasPressedThisFrame)
         {
-            if (slider != null)
+            if (slider != null || area != null)
             {
-                grabbed = grabbed == null ? slider : null;
+                grabbed = grabbed == null ? selected : null;
                 AudioEUtil.PlaySound(MenuSound.Click);
             }
             else if (field == null) Submit(system, selected);
@@ -202,13 +211,20 @@ internal static class StarlightControllerManager
             return;
         }
 
+        if (grabbed != null && area != null)
+        {
+            MoveIn(area, pad);
+            UpdateFrame(selected);
+            return;
+        }
+
         var direction = Direction(pad);
 
         if (direction != Vector2Int.zero)
         {
             if (editing) StopEditing(field);
 
-            if (grabbed != null && Along(grabbed, direction)) Slide(grabbed, direction);
+            if (grabbed != null && slider != null && Along(slider, direction)) Slide(slider, direction);
             else
             {
                 grabbed = null;
@@ -335,6 +351,46 @@ internal static class StarlightControllerManager
     {
         Roles.RemoveAll(entry => !entry.Button);
         Roles.Add((button, role));
+    }
+
+    /// <summary>
+    /// Registers an area a controller can take hold of and move around in
+    /// </summary>
+    /// <param name="control"> What is selected </param>
+    /// <param name="moved"> Called with how far to move, 1 is from one edge to the other </param>
+    internal static void RegisterArea(Selectable control, System.Action<Vector2> moved)
+    {
+        Areas.RemoveAll(entry => !entry.Control);
+        Areas.Add((control, moved));
+    }
+
+    private static System.Action<Vector2> AreaOf(Selectable control)
+    {
+        foreach (var entry in Areas)
+            if (entry.Control && entry.Control == control) return entry.Moved;
+
+        return null;
+    }
+
+    /// <remarks>
+    /// The stick goes anywhere, faster the further it is pushed, the d-pad takes small steps
+    /// </remarks>
+    private static void MoveIn(System.Action<Vector2> area, Gamepad pad)
+    {
+        if (pad.dpad.ReadValue().sqrMagnitude > 0f)
+        {
+            var step = Direction(pad);
+
+            if (step != Vector2Int.zero) area(new Vector2(step.x, step.y) * AreaStep);
+
+            return;
+        }
+
+        heldDirection = Vector2Int.zero;
+
+        var stick = pad.leftStick.ReadValue();
+
+        if (stick.magnitude > StickScroll) area(stick * (stick.magnitude * AreaSpeed * Time.unscaledDeltaTime));
     }
 
     /// <summary>
@@ -691,6 +747,7 @@ internal static class StarlightControllerManager
         if (held != heldDirection)
         {
             heldDirection = held;
+            heldSince = now;
             nextRepeat = now + RepeatDelay;
             return held;
         }
@@ -759,7 +816,11 @@ internal static class StarlightControllerManager
         if (sign == 0) return false;
         if (reversed) sign = -sign;
 
-        var step = slider.wholeNumbers ? 1f : (slider.maxValue - slider.minValue) / SliderSteps;
+        var range = slider.maxValue - slider.minValue;
+        var step = slider.wholeNumbers ? 1f : range / SliderSteps;
+
+        if (range / step > LongSlider && Time.unscaledTime - heldSince > FastAfter) step *= FastSteps;
+
         var moved = Mathf.Clamp(slider.value + (sign * step), slider.minValue, slider.maxValue);
 
         if (Mathf.Approximately(moved, slider.value)) return false;
