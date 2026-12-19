@@ -85,6 +85,18 @@ internal sealed class VacStylesCommand : StarlightCommand
         catch { return style.name; }
     }
 
+    private static bool Give(PaletteDirector director, VacPalette style)
+    {
+        var isNew = !director.IsOwned(style) && director.SetOwned(style);
+        var entry = style.PediaEntry;
+        var pedia = sceneContext.PediaDirector;
+
+        if (!entry || !pedia || pedia.IsUnlocked(entry)) return isNew;
+
+        pedia.Unlock(entry, false);
+        return true;
+    }
+
     private bool List(PaletteDirector director, VacPaletteTarget target, List<VacPalette> styles)
     {
         var current = director.GetPaletteForTarget(target);
@@ -103,7 +115,7 @@ internal sealed class VacStylesCommand : StarlightCommand
     {
         if (text == "*")
         {
-            var count = styles.Count(style => !director.IsOwned(style) && director.SetOwned(style));
+            var count = styles.Count(style => Give(director, style));
             SendMessage(Tr("cmd.vacstyles.unlockedall", count));
             return true;
         }
@@ -111,9 +123,8 @@ internal sealed class VacStylesCommand : StarlightCommand
         var style = Find(styles, text);
         if (style == null) return SendError(Tr("cmd.vacstyles.unknown", text));
 
-        if (director.IsOwned(style)) return SendError(Tr("cmd.vacstyles.owned", style.name));
+        if (!Give(director, style)) return SendError(Tr("cmd.vacstyles.owned", style.name));
 
-        director.SetOwned(style);
         SendMessage(Tr("cmd.vacstyles.unlocked", style.name));
         return true;
     }
@@ -123,8 +134,7 @@ internal sealed class VacStylesCommand : StarlightCommand
         var style = Find(styles, text);
         if (style == null) return SendError(Tr("cmd.vacstyles.unknown", text));
         
-        if (!director.IsOwned(style)) director.SetOwned(style);
-
+        Give(director, style);
         director.SetPalette(target, style);
         SendMessage(Tr("cmd.vacstyles.set", style.name));
         return true;
