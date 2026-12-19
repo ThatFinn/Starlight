@@ -386,6 +386,7 @@ internal class StarlightModMenu : StarlightMenu
                 Size=new Vector2(50,50), Position = new Vector2(266,0),
                 //ConvertEUtil.BytesToTexture2D(EncodedAssets.MelonIcon.RawAssetBytes).CopyWithoutMipmaps().Texture2DToSprite(),
                 Color=UIColor.None,Sprite = EmbeddedResourceEUtil.LoadSprite("Assets.mlIcon.png").CopyWithoutMipmaps(),
+                PreserveAspect = true,
                 CornerRadius = 10
                 //anchors = new Vector4(0,0.5f,0,0.5f),
             });
@@ -397,6 +398,7 @@ internal class StarlightModMenu : StarlightMenu
             {
                 Size=new Vector2(50,50), Position = new Vector2(-266,0),
                 Color=UIColor.None,Sprite = info.Icon,
+                PreserveAspect = true,
                 CornerRadius = 10
                 //anchors = new Vector4(0,0.5f,0,0.5f),
             });
