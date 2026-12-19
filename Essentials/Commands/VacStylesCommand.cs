@@ -20,7 +20,7 @@ internal sealed class VacStylesCommand : StarlightCommand
         var action = args[0].ToLowerInvariant();
         if (action is not ("unlock" or "set")) return null;
 
-        var names = Styles().Select(style => style.name).OrderBy(name => name).ToList();
+        var names = Styles(sceneContext ? sceneContext.PaletteDirector : null).Select(style => style.name).OrderBy(name => name).ToList();
         if (action == "unlock") names.Add("*");
         return names;
     }
@@ -33,11 +33,11 @@ internal sealed class VacStylesCommand : StarlightCommand
         var action = args[0].ToLowerInvariant();
         if (!Actions.Contains(action)) return SendNotValidOption(args[0]);
 
-        var director = GetAny<PaletteDirector>();
+        var director = sceneContext ? sceneContext.PaletteDirector : null;
         var target = GetAny<VacPaletteTarget>();
         if (director == null || target == null) return SendError(Tr("cmd.vacstyles.unavailable"));
 
-        var styles = Styles();
+        var styles = Styles(director);
         if (styles.Count == 0) return SendError(Tr("cmd.vacstyles.none"));
 
         switch (action)
@@ -58,7 +58,16 @@ internal sealed class VacStylesCommand : StarlightCommand
         }
     }
 
-    private static List<VacPalette> Styles() => GetAll<VacPalette>().Where(style => style != null).ToList();
+    private static List<VacPalette> Styles(PaletteDirector director)
+    {
+        var known = new List<VacPalette>();
+        var palettes = director ? director._palettes : null;
+
+        for (var i = 0; palettes && i < palettes.Count; i++)
+            if (palettes[i] && palettes[i].TryCast<VacPalette>() is { } style) known.Add(style);
+
+        return known.Count > 0 ? known : GetAll<VacPalette>().Where(style => style != null).ToList();
+    }
     
     private static VacPalette Find(IEnumerable<VacPalette> styles, string text)
     {
