@@ -1,4 +1,5 @@
 using Il2CppMonomiPark.SlimeRancher.Economy;
+using Starlight.Networking;
 
 namespace Starlight.Utils;
 
@@ -8,6 +9,7 @@ public static class CurrencyEUtil
     public static CurrencyDefinition ToCurrency(this ICurrency iCurrency) => iCurrency.TryCast<CurrencyDefinition>();
     public static bool SetCurrency(string referenceID, int amount)
     {
+        if (Multiplayer.Skips(GameEffects.Currency)) return true;
         if (string.IsNullOrWhiteSpace(referenceID)) return false;
         if (!inGame) return false;
         var id = referenceID;
@@ -20,6 +22,7 @@ public static class CurrencyEUtil
 
     public static bool SetCurrency(string referenceID, int amount, int amountEverCollected)
     {
+        if (Multiplayer.Skips(GameEffects.Currency)) return true;
         if (string.IsNullOrWhiteSpace(referenceID)) return false;
         if (!inGame) return false;
         var id = referenceID;
@@ -33,6 +36,7 @@ public static class CurrencyEUtil
 
     public static bool SetCurrencyEverCollected(string referenceID, int amountEverCollected)
     {
+        if (Multiplayer.Skips(GameEffects.Currency)) return true;
         if (string.IsNullOrWhiteSpace(referenceID)) return false;
         if (!inGame) return false;
         var id = referenceID;
@@ -46,6 +50,7 @@ public static class CurrencyEUtil
 
     public static bool AddCurrency(string referenceID, int amount)
     {
+        if (Multiplayer.Skips(GameEffects.Currency)) return true;
         if (string.IsNullOrWhiteSpace(referenceID)) return false;
         if (!inGame) return false;
         var id = referenceID;

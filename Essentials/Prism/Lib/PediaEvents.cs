@@ -21,6 +21,7 @@ internal static class PediaEvents
         if (action == null) return;
 
         Registered[entry.Pointer] = action;
+        PrismSync.Register(entry.Pointer, $"{entry.name} unlock", action);
     }
 
     /// <summary>
@@ -31,6 +32,6 @@ internal static class PediaEvents
         if (Silent || Registered.Count == 0 || entry == null) return;
         if (!Registered.TryGetValue(entry.Pointer, out var action)) return;
 
-        action(new PediaUnlock(entry, showPopup));
+        PrismSync.Raise(action, new PediaUnlock(entry, showPopup), entry.Pointer);
     }
 }

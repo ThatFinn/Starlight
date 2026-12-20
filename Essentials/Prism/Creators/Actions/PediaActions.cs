@@ -1,4 +1,5 @@
 using Il2CppMonomiPark.SlimeRancher.Pedia;
+using Starlight.Networking;
 
 namespace Starlight.Prism.Creators.Actions;
 
@@ -7,4 +8,7 @@ namespace Starlight.Prism.Creators.Actions;
 /// </summary>
 /// <param name="Entry"> The entry </param>
 /// <param name="ShowedPopup"> Whether the game showed the unlock notification for it </param>
-public sealed record PediaUnlock(PediaEntry Entry, bool ShowedPopup);
+public sealed record PediaUnlock(PediaEntry Entry, bool ShowedPopup) : IActionEvent
+{
+    GameObject IActionEvent.Subject => null;
+}

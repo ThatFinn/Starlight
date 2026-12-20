@@ -15,6 +15,7 @@ internal static class ToyEvents
         if (actions == null) return;
 
         Registered[type.Pointer] = actions;
+        PrismSync.Register(type, actions, actions.RunsOn);
     }
 
     /// <summary>
@@ -29,6 +30,6 @@ internal static class ToyEvents
         var toy = type?.TryCast<ToyDefinition>();
         if (toy == null || !Registered.TryGetValue(type!.Pointer, out var actions)) return;
 
-        actions.CustomHoldAction?.Invoke(new ToyHold(held, toy));
+        if (actions.CustomHoldAction != null) PrismSync.Raise(actions.CustomHoldAction, new ToyHold(held, toy), type!.Pointer);
     }
 }

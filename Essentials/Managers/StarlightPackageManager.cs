@@ -8,6 +8,7 @@ using MelonLoader;
 using MelonLoader.Utils;
 using Starlight.Enums;
 using Starlight.Expansion;
+using Starlight.Networking;
 using Starlight.Storage.Prefs;
 using Starlight.Storage;
 
@@ -528,6 +529,8 @@ public static class StarlightPackageManager
             LogError(message);
             StarlightEntryPoint.BrokenExpansions.Add((pending.type.FullName, pending.assembly, message, "Missing Dependencies"));
         }
+
+        if (StarlightEntryPoint.AlreadyLateInitialized) SyncedMethods.Scan(StarlightEntryPoint.Expansions.Keys);
     }
 
     public static bool ContainsExpansions(string dllPath)

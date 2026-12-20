@@ -1,4 +1,5 @@
 using Starlight.Storage;
+using Starlight.Networking;
 
 namespace Starlight.Utils;
 
@@ -21,6 +22,7 @@ public static class InventoryEUtil
 
     public static void AddSlotItemCount(int slotIndex, int additionalCount, bool allowOverflow = false)
     {
+        if (Multiplayer.Skips(GameEffects.Inventory)) return;
         var slot = sceneContext.PlayerState.Ammo.Slots[slotIndex];
         if (!slot.Id) return;
         var newCount = slot.Count + additionalCount;
@@ -30,6 +32,7 @@ public static class InventoryEUtil
     }
     public static void RemoveSlotItemCount(int slotIndex, int removeCount, bool allowOverflow = false)
     {
+        if (Multiplayer.Skips(GameEffects.Inventory)) return;
         var slot = sceneContext.PlayerState.Ammo.Slots[slotIndex];
         if (!slot.Id) return;
         var newCount = slot.Count - removeCount;
@@ -40,6 +43,7 @@ public static class InventoryEUtil
     
     public static void SetSlotItemCount(int slotIndex, int newCount, bool allowOverflow = false)
     {
+        if (Multiplayer.Skips(GameEffects.Inventory)) return;
         var slot = sceneContext.PlayerState.Ammo.Slots[slotIndex];
         if (!slot.Id) return;
         var _newCount = newCount;
@@ -47,7 +51,10 @@ public static class InventoryEUtil
         if(_newCount <= 0) slot.Clear();
         else slot.Count = _newCount;
     }
-    public static void ClearSlot(int slotIndex) => sceneContext.PlayerState.Ammo.Slots[slotIndex].Clear();
+    public static void ClearSlot(int slotIndex)
+    {
+        if (!Multiplayer.Skips(GameEffects.Inventory)) sceneContext.PlayerState.Ammo.Slots[slotIndex].Clear();
+    }
     public static int GetSlotItemCount(int slotIndex) => sceneContext.PlayerState.Ammo.GetSlotCount(slotIndex);
     public static int GetSlotMaxItemCount(int slotIndex) => sceneContext.PlayerState.Ammo.GetSlotMaxCount(slotIndex);
     public static int GetSlotItemSpaceLeft(int slotIndex) => sceneContext.PlayerState.Ammo.GetSlotMaxCount(slotIndex)-sceneContext.PlayerState.Ammo.GetSlotCount(slotIndex);

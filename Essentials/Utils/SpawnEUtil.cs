@@ -2,6 +2,7 @@
 using Il2CppMonomiPark.SlimeRancher.Slime;
 using Il2CppMonomiPark.SlimeRancher.UI;
 using Starlight.Managers;
+using Starlight.Networking;
 using Starlight.Storage;
 using UnityEngine.SceneManagement;
 
@@ -14,7 +15,7 @@ public static class SpawnEUtil
     public static GadgetModel SpawnGadget(this GadgetDefinition def, Vector3 pos, Vector3 rot)=> SpawnGadget(def, pos, Quaternion.Euler(rot));
     public static GadgetModel SpawnGadget(this GadgetDefinition def, Vector3 pos, Quaternion rot)
     {
-        if (def == null) return null;
+        if (def == null || Multiplayer.Skips(GameEffects.Spawns)) return null;
         var modelGadget = sceneContext.GameModel.InstantiateGadgetModel(def, systemContext.SceneLoader.CurrentSceneGroup, pos,false);
         GadgetDirector.InstantiateGadgetFromModel(modelGadget);
         modelGadget.eulerRotation = rot.ToEuler();
@@ -25,6 +26,7 @@ public static class SpawnEUtil
     public static GameObject SpawnActor(this IdentifiableType ident, Vector3 pos, Quaternion rot)
     {
         if (!ident) return null;
+        if (Multiplayer.Skips(GameEffects.Spawns)) return StandIns.Make(ident.prefab, pos, rot);
         if (ident.TryCast<GadgetDefinition>()) return SpawnGadget(ident.TryCast<GadgetDefinition>(), pos, rot).GetGameObject();
         return InstantiationHelpers.InstantiateActorFromModel(sceneContext.GameModel.InstantiateActorModel(ident, sceneContext.RegionRegistry.CurrentSceneGroup, pos, rot, false));
     }

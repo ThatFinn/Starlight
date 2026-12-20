@@ -36,6 +36,12 @@ public record GordoRequest
     public int? TargetCount { get; init; }
 
     /// <summary>
+    /// Changes to the components of its prefab, for behaviour of its own
+    /// </summary>
+    /// <remarks> Give one a <c>ComponentSync</c> to have it work in multiplayer </remarks>
+    public IReadOnlyList<ComponentEdit> Components { get; init; } = Array.Empty<ComponentEdit>();
+
+    /// <summary>
     /// What happens when something happens to this gordo
     /// </summary>
     /// <remarks> Examples: it is fed, it is fed a favourite or it bursts </remarks>
@@ -112,6 +118,7 @@ public static class PrismGordoCreatorV02
         Wire(prefab, type, slime, request.TargetCount);
 
         type.prefab = prefab;
+        ComponentEdit.ApplyEdits(prefab, request.Components);
         
         if (!SaveRegistry.Register(type, referenceId, legacyIds))
         {
@@ -129,6 +136,7 @@ public static class PrismGordoCreatorV02
         }
 
         GordoEvents.Register(type, request.Actions);
+        PrismSync.Register(type, request.Components);
 
         return new CreatedGordo(type, referenceId, objectName);
     }

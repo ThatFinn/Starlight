@@ -1,6 +1,7 @@
 ﻿using System;
 using Il2CppMonomiPark.SlimeRancher;
 using Il2CppMonomiPark.SlimeRancher.Damage;
+using Starlight.Networking;
 using Starlight.Prism.Lib;
 using Starlight.Storage;
 
@@ -167,11 +168,18 @@ internal static class ActorRemovePatch
 
 internal static class ActorEventPatch
 {
-    internal static void Spawned(GameObject? spawned, bool isNew) => Invoke("custom spawn action", () =>
+    internal static void Spawned(GameObject? spawned, bool isNew)
     {
-        SlimeEvents.NotifySpawn(spawned, isNew);
-        ItemEvents.NotifySpawn(spawned, isNew);
-    });
+        if (StandIns.Contains(spawned)) return;
+
+        NetRegistry.SearchSoon();
+
+        Invoke("custom spawn action", () =>
+        {
+            SlimeEvents.NotifySpawn(spawned, isNew);
+            ItemEvents.NotifySpawn(spawned, isNew);
+        });
+    }
     
     internal static void Invoke(string what, Action notify)
     {

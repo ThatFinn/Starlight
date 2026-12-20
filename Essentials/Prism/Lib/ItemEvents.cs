@@ -16,6 +16,7 @@ internal static class ItemEvents
         if (actions == null) return;
 
         Registered[type.Pointer] = actions;
+        PrismSync.Register(type, actions, actions.RunsOn);
     }
 
     /// <summary>
@@ -34,7 +35,7 @@ internal static class ItemEvents
         var actor = eater.GetComponent<IdentifiableActor>();
         var definition = actor == null ? null : actor.identType?.TryCast<SlimeDefinition>();
 
-        actions.CustomEatenAction(new ItemEaten(eaten, eater, definition, isFavourite, wasLaunched));
+        PrismSync.Raise(actions.CustomEatenAction, new ItemEaten(eaten, eater, definition, isFavourite, wasLaunched), eaten.Pointer);
     }
 
     /// <summary>
@@ -45,7 +46,7 @@ internal static class ItemEvents
         if (Registered.Count == 0) return;
         if (!TryGet(removed, out var type, out var actions) || actions.CustomRemoveAction == null) return;
 
-        actions.CustomRemoveAction(new ItemRemove(removed!, type, reason, delay));
+        PrismSync.Raise(actions.CustomRemoveAction, new ItemRemove(removed!, type, reason, delay), type.Pointer);
     }
 
     /// <summary>
@@ -56,7 +57,7 @@ internal static class ItemEvents
         if (Registered.Count == 0) return;
         if (!TryGet(spawned, out var type, out var actions) || actions.CustomSpawnAction == null) return;
 
-        actions.CustomSpawnAction(new ItemSpawn(spawned!, type, isNew));
+        PrismSync.Raise(actions.CustomSpawnAction, new ItemSpawn(spawned!, type, isNew), type.Pointer);
     }
 
     /// <summary>
@@ -67,7 +68,7 @@ internal static class ItemEvents
         if (Registered.Count == 0) return;
         if (!TryGet(vacuumed, out var type, out var actions) || actions.CustomVacInAction == null) return;
 
-        actions.CustomVacInAction(new ItemVacIn(vacuumed!, type));
+        PrismSync.Raise(actions.CustomVacInAction, new ItemVacIn(vacuumed!, type), type.Pointer);
     }
 
     /// <summary>
@@ -78,7 +79,7 @@ internal static class ItemEvents
         if (Registered.Count == 0) return;
         if (!TryGet(shot, out var type, out var actions) || actions.CustomShootOutAction == null) return;
 
-        actions.CustomShootOutAction(new ItemShootOut(shot!, type, source));
+        PrismSync.Raise(actions.CustomShootOutAction, new ItemShootOut(shot!, type, source), type.Pointer);
     }
 
     /// <summary>
@@ -89,7 +90,7 @@ internal static class ItemEvents
         if (Registered.Count == 0 || sold == null) return;
         if (!Registered.TryGetValue(sold.Pointer, out var actions) || actions.CustomSellAction == null) return;
 
-        actions.CustomSellAction(new ItemSell(sold, count, price));
+        PrismSync.Raise(actions.CustomSellAction, new ItemSell(sold, count, price), sold.Pointer);
     }
 
     /// <summary>

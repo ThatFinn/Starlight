@@ -236,6 +236,7 @@ public static class PrismItemCreatorV02
         }
 
         ItemEvents.Register(item, request.Actions);
+        PrismSync.Register(item, request.Components);
 
         Groups.Add(item, Groups.Names.AllIdentifiableTypes);
         foreach (var group in request.Groups)

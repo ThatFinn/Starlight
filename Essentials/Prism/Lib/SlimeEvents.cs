@@ -2,6 +2,7 @@ using System;
 using Il2CppMonomiPark.SlimeRancher;
 using Il2CppMonomiPark.SlimeRancher.Damage;
 using Il2CppMonomiPark.SlimeRancher.Slime;
+using Starlight.Networking;
 using Starlight.Prism.Creators.Actions;
 
 namespace Starlight.Prism.Lib;
@@ -41,15 +42,21 @@ internal static class SlimeEvents
         if (actions == null) return;
 
         Registered[definition.Pointer] = actions;
+        PrismSync.Register(definition, actions, actions.RunsOn);
     }
 
     internal static void RegisterRadiant(SlimeDefinition definition, IReadOnlyList<ComponentEdit> components, SlimeActions? actions)
     {
         if (actions != null)
+        {
             RegisteredRadiant[definition.Pointer] = actions;
+            PrismSync.Register(definition, actions, actions.RunsOn, radiant: true);
+        }
 
-        if (components.Count > 0)
-            RadiantComponents[definition.Pointer] = components;
+        if (components.Count == 0) return;
+
+        RadiantComponents[definition.Pointer] = components;
+        PrismSync.Register(definition, components, radiant: true);
     }
 
     /// <summary>
@@ -195,7 +202,7 @@ internal static class SlimeEvents
 
         if (!AnnouncedRadiants.Add(radiant.gameObject.GetInstanceID())) return;
 
-        actions.CustomSpawnAction(new SlimeSpawn(radiant.gameObject, radiantBase, isNew, true));
+        PrismSync.Raise(actions.CustomSpawnAction, new SlimeSpawn(radiant.gameObject, radiantBase, isNew, true), radiantBase.Pointer, radiant: true);
     }
 
     /// <summary>
@@ -205,7 +212,7 @@ internal static class SlimeEvents
         GameObject? slime,
         Func<SlimeActions, Action<TEvent>?> pick,
         Func<SlimeDefinition, bool, TEvent> make,
-        bool includeRadiant = true)
+        bool includeRadiant = true) where TEvent : IActionEvent
     {
         if (slime == null) return;
 
@@ -217,13 +224,13 @@ internal static class SlimeEvents
         var isRadiant = radiant != null && radiant.IsRadiant;
 
         if (Registered.TryGetValue(definition.Pointer, out var actions) && pick(actions) is { } action)
-            action(make(definition, isRadiant));
+            PrismSync.Raise(action, make(definition, isRadiant), definition.Pointer);
 
         if (!includeRadiant || !isRadiant) return;
         if (!TryGetRadiant(radiant!, out var radiantBase, out var radiantActions)) return;
 
         if (pick(radiantActions) is { } radiantAction)
-            radiantAction(make(radiantBase, true));
+            PrismSync.Raise(radiantAction, make(radiantBase, true), radiantBase.Pointer, radiant: true);
     }
 
     /// <summary>

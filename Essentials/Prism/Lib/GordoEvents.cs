@@ -16,6 +16,7 @@ internal static class GordoEvents
         if (actions == null) return;
 
         Registered[type.Pointer] = actions;
+        PrismSync.Register(type, actions, actions.RunsOn);
     }
 
     /// <summary>
@@ -31,10 +32,11 @@ internal static class GordoEvents
 
         var feed = new GordoFeed(gordo.gameObject, type, slime, foodType, isFavourite);
 
-        actions.CustomFeedAction?.Invoke(feed);
+        if (actions.CustomFeedAction != null)
+            PrismSync.Raise(actions.CustomFeedAction, feed, type.Pointer);
 
-        if (isFavourite)
-            actions.CustomFavouriteFeedAction?.Invoke(feed);
+        if (isFavourite && actions.CustomFavouriteFeedAction != null)
+            PrismSync.Raise(actions.CustomFavouriteFeedAction, feed, type.Pointer);
     }
 
     /// <summary>
@@ -45,7 +47,7 @@ internal static class GordoEvents
         if (Registered.Count == 0) return;
         if (!TryGet(gordo, out var type, out var slime, out var actions) || actions.CustomBurstAction == null) return;
 
-        actions.CustomBurstAction(new GordoBurst(gordo.gameObject, type, slime, gordo.transform.position));
+        PrismSync.Raise(actions.CustomBurstAction, new GordoBurst(gordo.gameObject, type, slime, gordo.transform.position), type.Pointer);
     }
     
     private static bool IsFavourite(SlimeDefinition slime, IdentifiableType food)

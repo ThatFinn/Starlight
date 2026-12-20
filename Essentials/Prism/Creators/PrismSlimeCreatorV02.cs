@@ -99,6 +99,15 @@ public sealed record SlimeRequest
     public RadiantRequest? Radiant { get; init; }
 
     /// <summary>
+    /// Changes to the components of its prefab, for behaviour of its own
+    /// </summary>
+    /// <remarks>
+    /// Give one a <c>ComponentSync</c> to have it work in multiplayer.
+    /// Its largos don't get them by themselves, use <see cref="ComponentEdit.ApplyEdits"/> on their prefab.
+    /// </remarks>
+    public IReadOnlyList<ComponentEdit> Components { get; init; } = Array.Empty<ComponentEdit>();
+
+    /// <summary>
     /// What happens when something happens to one of these slimes
     /// </summary>
     /// <remarks> Examples: it spawns, it dies, it is vacuumed in, it is shot out, it is held (largo), it eats </remarks>
@@ -235,6 +244,7 @@ public static class PrismSlimeCreatorV02
 
         definition.Diet = PrismSlimeDietCreatorV02.Create(baseSlime);
         definition.prefab = BuildPrefab(name, baseSlime, definition, appearance);
+        ComponentEdit.ApplyEdits(definition.prefab, request.Components);
 
         var referenceId = ContentNames.SlimeReferenceId(ContentNames.StableName(request.Name, string.Empty));
 
@@ -253,6 +263,7 @@ public static class PrismSlimeCreatorV02
             RefreshTarrDiet();
 
         SlimeEvents.Register(definition, request.Actions);
+        PrismSync.Register(definition, request.Components);
 
         if (request.Radiant != null)
             PrismRadiantCreatorV02.Create(definition, appearance, request.Radiant, name + "Radiant");

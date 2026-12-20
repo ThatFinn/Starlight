@@ -1,4 +1,5 @@
 ﻿using System;
+using Starlight.Networking;
 using UObject = UnityEngine.Object;
 
 namespace Starlight.Prism.Lib;
@@ -8,6 +9,11 @@ namespace Starlight.Prism.Lib;
 /// </summary>
 public abstract class ComponentEdit
 {
+    /// <summary>
+    /// How the component behaves in multiplayer
+    /// </summary>
+    internal ComponentSync? Sync { get; private init; }
+
     /// <summary>
     /// Applies this change to the target
     /// </summary>
@@ -21,6 +27,17 @@ public abstract class ComponentEdit
         new AddEdit<T>(configure);
 
     /// <summary>
+    /// Adds a component and specifies how it behaves in multiplayer
+    /// </summary>
+    /// <remarks> Does not add another if one is already present </remarks>
+    public static ComponentEdit Add<T>(Action<T>? configure, ComponentSync<T> multiplayer) where T : Component =>
+        new AddEdit<T>(configure) { Sync = multiplayer };
+
+    /// <inheritdoc cref="Add{T}(Action{T}, ComponentSync{T})"/>
+    public static ComponentEdit Add<T>(ComponentSync<T> multiplayer) where T : Component =>
+        new AddEdit<T>(null) { Sync = multiplayer };
+
+    /// <summary>
     /// Removes every component of this type, including on children
     /// </summary>
     public static ComponentEdit Remove<T>() where T : Component => new RemoveEdit<T>();
@@ -31,6 +48,19 @@ public abstract class ComponentEdit
     /// <remarks> Does nothing if none is present </remarks>
     public static ComponentEdit Configure<T>(Action<T> configure) where T : Component =>
         new ConfigureEdit<T>(configure);
+
+    /// <summary>
+    /// Configures an existing component to add multiplayer behaviour
+    /// </summary>
+    /// <remarks> Does nothing if none is present </remarks>
+    public static ComponentEdit Configure<T>(Action<T> configure, ComponentSync<T> multiplayer) where T : Component =>
+        new ConfigureEdit<T>(configure) { Sync = multiplayer };
+
+    /// <summary>
+    /// Says how an existing component behaves in multiplayer
+    /// </summary>
+    public static ComponentEdit Share<T>(ComponentSync<T> multiplayer) where T : Component =>
+        new ConfigureEdit<T>(_ => { }) { Sync = multiplayer };
 
     /// <summary>
     /// Applies a list of changes

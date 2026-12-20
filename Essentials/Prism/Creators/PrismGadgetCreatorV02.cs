@@ -168,6 +168,12 @@ public record GadgetRequest
     public PediaInfo? Pedia { get; init; } = new();
 
     /// <summary>
+    /// Changes to the components of its prefab, for behaviour of its own
+    /// </summary>
+    /// <remarks> Give one a <c>ComponentSync</c> to have it work in multiplayer </remarks>
+    public IReadOnlyList<ComponentEdit> Components { get; init; } = Array.Empty<ComponentEdit>();
+
+    /// <summary>
     /// Whether the blueprint starts unlocked once the game is running
     /// </summary>
     // public bool StartsUnlocked { get; init; }
@@ -281,6 +287,7 @@ public static class PrismGadgetCreatorV02
             identifiable.identType = gadget;
         Prefabs.Retarget(gadget.prefab, template, gadget);
         ApplyAppearance(gadget, request);
+        ComponentEdit.ApplyEdits(gadget.prefab, request.Components);
 
         var legacyId = ContentNames.LegacyReferenceId("GadgetDefinition", ContentNames.StableName(request.Name, Kind), Kind);
 
@@ -298,6 +305,8 @@ public static class PrismGadgetCreatorV02
 
         Groups.Add(gadget, Groups.Names.AllIdentifiableTypes);
         Groups.CopyGroups(gadget, template);
+
+        PrismSync.Register(gadget, request.Components);
 
         var category = List(gadget, request);
 

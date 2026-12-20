@@ -1,5 +1,6 @@
 using System;
 using Il2CppMonomiPark.SlimeRancher;
+using Starlight.Networking;
 
 namespace Starlight.Prism.Creators.Actions;
 
@@ -7,24 +8,38 @@ namespace Starlight.Prism.Creators.Actions;
 /// <param name="Item"> The item's object. </param>
 /// <param name="Type"> Which item it is. </param>
 /// <param name="IsNew"> True for one that was just spawned. False for one restored from its saved state, such as when a save loads. </param>
-public sealed record ItemSpawn(GameObject Item, IdentifiableType Type, bool IsNew);
+public sealed record ItemSpawn(GameObject Item, IdentifiableType Type, bool IsNew) : ISpawnEvent
+{
+    GameObject IActionEvent.Subject => Item;
+
+    object ISpawnEvent.AsNew() => this with { IsNew = true };
+}
 
 /// <summary> An item that has been vacuumed into the player's ammo. </summary>
 /// <param name="Item"> The item's object. (Still intact, since it is removed afterward) </param>
 /// <param name="Type"> Which item it is. </param>
-public sealed record ItemVacIn(GameObject Item, IdentifiableType Type);
+public sealed record ItemVacIn(GameObject Item, IdentifiableType Type) : IGoneEvent
+{
+    GameObject IActionEvent.Subject => Item;
+}
 
 /// <summary> An item that has been shot out. </summary>
 /// <param name="Item"> The item's object. </param>
 /// <param name="Type"> Which item it is. </param>
 /// <param name="Source"> What shot it: the vacpack, a cannon, etc. </param>
-public sealed record ItemShootOut(GameObject Item, IdentifiableType Type, Vacuumable.LaunchSource Source);
+public sealed record ItemShootOut(GameObject Item, IdentifiableType Type, Vacuumable.LaunchSource Source) : IActionEvent
+{
+    GameObject IActionEvent.Subject => Item;
+}
 
 /// <summary> Items that have been sold on the plort market. </summary>
 /// <param name="Type"> Which item was sold. </param>
 /// <param name="Count"> How many were sold in this sale. </param>
 /// <param name="Price"> What the sale was paid. </param>
-public sealed record ItemSell(IdentifiableType Type, int Count, int Price);
+public sealed record ItemSell(IdentifiableType Type, int Count, int Price) : IActionEvent
+{
+    GameObject IActionEvent.Subject => null;
+}
 
 /// <summary> An item that has been eaten by a slime. </summary>
 /// <param name="Type"> Which item was eaten. </param>
@@ -32,14 +47,20 @@ public sealed record ItemSell(IdentifiableType Type, int Count, int Price);
 /// <param name="EaterDefinition"> Which slime ate it, or null if it couldn't be told. </param>
 /// <param name="IsFavourite"> Whether it is one of that slime's favourite foods. </param>
 /// <param name="WasLaunched"> Whether it was shot at the slime rather than found. </param>
-public sealed record ItemEaten(IdentifiableType Type, GameObject Eater, SlimeDefinition? EaterDefinition, bool IsFavourite, bool WasLaunched);
+public sealed record ItemEaten(IdentifiableType Type, GameObject Eater, SlimeDefinition? EaterDefinition, bool IsFavourite, bool WasLaunched) : IActionEvent
+{
+    GameObject IActionEvent.Subject => Eater;
+}
 
 /// <summary> An item that is being removed from the world. (destroyed) </summary>
 /// <param name="Item"> The item's object. (Still intact, since it is removed afterward) </param>
 /// <param name="Type"> Which item it is. </param>
 /// <param name="Reason"> The reason label for the destruction. </param>
 /// <param name="Delay"> How many seconds until it actually gets removed. Zero = instantly. </param>
-public sealed record ItemRemove(GameObject Item, IdentifiableType Type, string Reason, float Delay);
+public sealed record ItemRemove(GameObject Item, IdentifiableType Type, string Reason, float Delay) : IRemoveEvent
+{
+    GameObject IActionEvent.Subject => Item;
+}
 
 /// <summary>
 /// What a created item does when something happens to it.
@@ -59,6 +80,12 @@ public sealed record ItemRemove(GameObject Item, IdentifiableType Type, string R
 /// </example>
 public sealed record ItemActions
 {
+    /// <summary>
+    /// Where the actions run in multiplayer, for those without a <see cref="MultiplayerSyncAttribute"/> of their own
+    /// </summary>
+    /// <remarks> Null runs them wherever the game has them happen, for most that is only the machine it happened on </remarks>
+    public SyncMode? RunsOn { get; init; }
+
     /// <summary>
     /// Runs whenever one of these items appears in the world: newly spawned, or restored from its saved state
     /// </summary>

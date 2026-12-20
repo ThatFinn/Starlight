@@ -22,6 +22,7 @@ using Starlight.Storage.Prefs;
 using Starlight.Managers;
 using Starlight.Menus;
 using Starlight.Menus.Debug;
+using Starlight.Networking;
 using Starlight.Patches.General;
 using Starlight.Patches.InGame;
 using Starlight.Storage;
@@ -220,6 +221,9 @@ public class StarlightEntryPoint : MelonMod
         try { AddLanguages(EmbeddedResourceEUtil.LoadString("translations.csv")); }
         catch (Exception e) { LogError(e); }
 
+        try { PrepareMultiplayer(); }
+        catch (Exception e) { LogError(e); }
+
         foreach (var expansion in ExpansionV01S)
             try { expansion.OnInitialize(); }
             catch (Exception e) { LogError(e); }
@@ -246,6 +250,41 @@ public class StarlightEntryPoint : MelonMod
         foreach (var expansion in ExpansionV01S)
             try { expansion.OnLateInitialize(); }
             catch (Exception e) { LogError(e); }
+
+        try { StartMultiplayer(); }
+        catch (Exception e) { LogError(e); }
+    }
+
+    private const string RanchingTogetherId = "de.pyeight.ranchingtogether";
+
+    private static void PrepareMultiplayer()
+    {
+        Multiplayer.World = new GameWorld();
+
+        MultiplayerMods.Describe = assembly =>
+        {
+            var info = StarlightPackageManager.GetAllInfos()
+                .FirstOrDefault(one => (one.GetAssembly() ?? (one.GetEntrypoint() as MelonBase)?.MelonAssembly.Assembly) == assembly);
+            var name = assembly.GetName();
+
+            return info.ID == null
+                ? (name.Name, name.Name, name.Version?.ToString() ?? "?", MultiplayerRequirement.ServerAndClient)
+                : (info.ID, info.Name, info.Version, info.MultiplayerRequirement);
+        };
+    }
+
+    private static void StartMultiplayer()
+    {
+        var mod = StarlightPackageManager.GetPackageInfoFromID(RanchingTogetherId)?.GetAssembly();
+
+        if (mod == null) return;
+
+        var type = AccessTools.GetTypesFromAssembly(mod).FirstOrDefault(one => one.IsClass && !one.IsAbstract && typeof(IRanchingTogether).IsAssignableFrom(one));
+
+        if (type == null) return;
+
+        Multiplayer.Start((IRanchingTogether)Activator.CreateInstance(type, true));
+        SyncedMethods.Scan(StarlightPackageManager.GetAllPackageAssemblies());
     }
 
     private static bool IsDisplayVersionValid()

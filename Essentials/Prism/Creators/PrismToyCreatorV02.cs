@@ -75,6 +75,12 @@ public record ToyRequest
     public Sprite? FullArt { get; init; }
 
     /// <summary>
+    /// Changes to the components of its prefab, for behaviour of its own
+    /// </summary>
+    /// <remarks> Give one a <c>ComponentSync</c> to have it work in multiplayer </remarks>
+    public IReadOnlyList<ComponentEdit> Components { get; init; } = Array.Empty<ComponentEdit>();
+
+    /// <summary>
     /// What happens when something happens to one of these toys
     /// </summary>
     /// <remarks>
@@ -123,6 +129,7 @@ public static class PrismToyCreatorV02
             PediaCategory = PediaCategoryKind.Toys,
             FullArt       = request.FullArt,
             CreateType    = () => ScriptableObject.CreateInstance<ToyDefinition>(),
+            Components    = request.Components,
             Actions       = request.Actions
         });
 

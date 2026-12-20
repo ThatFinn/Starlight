@@ -1,6 +1,7 @@
 using System;
 using Il2CppMonomiPark.SlimeRancher;
 using Il2CppMonomiPark.SlimeRancher.Damage;
+using Starlight.Networking;
 
 namespace Starlight.Prism.Creators.Actions;
 
@@ -9,7 +10,12 @@ namespace Starlight.Prism.Creators.Actions;
 /// <param name="Definition"> Which slime it is; For a radiant action, the slime that is radiant: for a largo, the half that is </param>
 /// <param name="IsNew"> True for a slime that was just spawned or just became radiant. False for one restored from its saved state, such as when a save loads </param>
 /// <param name="IsRadiant"> Whether it is radiant </param>
-public sealed record SlimeSpawn(GameObject Slime, SlimeDefinition Definition, bool IsNew, bool IsRadiant);
+public sealed record SlimeSpawn(GameObject Slime, SlimeDefinition Definition, bool IsNew, bool IsRadiant) : ISpawnEvent
+{
+    GameObject IActionEvent.Subject => Slime;
+
+    object ISpawnEvent.AsNew() => this with { IsNew = true };
+}
 
 /// <summary> A slime has been killed </summary>
 /// <param name="Slime"> The slime's object (removed afterwards) </param>
@@ -24,26 +30,38 @@ public sealed record SlimeDeath(
     Vector3 Position,
     bool IsRadiant,
     DamageSourceDefinition? Source,
-    GameObject? SourceObject);
+    GameObject? SourceObject) : IGoneEvent
+{
+    GameObject IActionEvent.Subject => Slime;
+}
 
 /// <summary> A slime has been vacuumed into the player's vac </summary>
 /// <param name="Slime"> The slime's object (removed afterwards) </param>
 /// <param name="Definition"> Which slime it is; For a radiant action, the slime that is radiant: for a largo, the half that is </param>
 /// <param name="IsRadiant"> Whether it was radiant </param>
-public sealed record SlimeVacIn(GameObject Slime, SlimeDefinition Definition, bool IsRadiant);
+public sealed record SlimeVacIn(GameObject Slime, SlimeDefinition Definition, bool IsRadiant) : IGoneEvent
+{
+    GameObject IActionEvent.Subject => Slime;
+}
 
 /// <summary> A slime has been shot out </summary>
 /// <param name="Slime"> The slime's object </param>
 /// <param name="Definition"> Which slime it is; For a radiant action, the slime that is radiant: for a largo, the half that is </param>
 /// <param name="IsRadiant"> Whether it is radiant </param>
 /// <param name="Source"> What shot it: the player's vacpack, a cannon, etc </param>
-public sealed record SlimeShootOut(GameObject Slime, SlimeDefinition Definition, bool IsRadiant, Vacuumable.LaunchSource Source);
+public sealed record SlimeShootOut(GameObject Slime, SlimeDefinition Definition, bool IsRadiant, Vacuumable.LaunchSource Source) : IActionEvent
+{
+    GameObject IActionEvent.Subject => Slime;
+}
 
 /// <summary> A largo slime the player's vacpack has taken hold of </summary>
 /// <param name="Slime"> The slime's object </param>
 /// <param name="Definition"> Which slime it is; For a radiant action, the slime that is radiant: for a largo, the half that is </param>
 /// <param name="IsRadiant"> Whether it is radiant </param>
-public sealed record SlimeHold(GameObject Slime, SlimeDefinition Definition, bool IsRadiant);
+public sealed record SlimeHold(GameObject Slime, SlimeDefinition Definition, bool IsRadiant) : IActionEvent
+{
+    GameObject IActionEvent.Subject => Slime;
+}
 
 /// <summary> A slime has eaten something </summary>
 /// <param name="Slime"> The slime's object </param>
@@ -58,7 +76,10 @@ public sealed record SlimeAte(
     IdentifiableType Eaten,
     bool IsFavourite,
     bool WasLaunched,
-    bool IsRadiant);
+    bool IsRadiant) : IActionEvent
+{
+    GameObject IActionEvent.Subject => Slime;
+}
 
 /// <summary> A slime has produced plorts </summary>
 /// <param name="Slime"> The slime's object </param>
@@ -66,7 +87,10 @@ public sealed record SlimeAte(
 /// <param name="Produced"> What it produced, or null if it couldn't be told </param>
 /// <param name="Count"> How many it produced </param>
 /// <param name="IsRadiant"> Whether the slime is radiant </param>
-public sealed record SlimeProduce(GameObject Slime, SlimeDefinition Definition, IdentifiableType? Produced, int Count, bool IsRadiant);
+public sealed record SlimeProduce(GameObject Slime, SlimeDefinition Definition, IdentifiableType? Produced, int Count, bool IsRadiant) : IActionEvent
+{
+    GameObject IActionEvent.Subject => Slime;
+}
 
 /// <summary> A slime has taken damage </summary>
 /// <param name="Slime"> The slime's object </param>
@@ -83,7 +107,10 @@ public sealed record SlimeDamage(
     int HealthLeft,
     bool IsRadiant,
     DamageSourceDefinition? Source,
-    GameObject? SourceObject);
+    GameObject? SourceObject) : IActionEvent
+{
+    GameObject IActionEvent.Subject => Slime;
+}
 
 /// <summary> A slime is being removed from the world, however that happens </summary>
 /// <param name="Slime"> The slime's object (removed afterwards) </param>
@@ -91,7 +118,10 @@ public sealed record SlimeDamage(
 /// <param name="IsRadiant"> Whether the slime is radiant </param>
 /// <param name="Reason"> The reason why (where in its code the removal was asked for) </param>
 /// <param name="Delay"> How many seconds until it is actually removed </param>
-public sealed record SlimeRemove(GameObject Slime, SlimeDefinition Definition, bool IsRadiant, string Reason, float Delay);
+public sealed record SlimeRemove(GameObject Slime, SlimeDefinition Definition, bool IsRadiant, string Reason, float Delay) : IRemoveEvent
+{
+    GameObject IActionEvent.Subject => Slime;
+}
 
 /// <summary>
 /// What a created slime does when something happens to it
@@ -112,6 +142,12 @@ public sealed record SlimeRemove(GameObject Slime, SlimeDefinition Definition, b
 /// </example>
 public sealed record SlimeActions
 {
+    /// <summary>
+    /// Where the actions run in multiplayer, for those without a <see cref="MultiplayerSyncAttribute"/> of their own
+    /// </summary>
+    /// <remarks> Null runs them wherever the game has them happen, for most that is only the machine it happened on </remarks>
+    public SyncMode? RunsOn { get; init; }
+
     /// <summary>
     /// Runs whenever one of these slimes appears in the world: newly spawned, or loaded from its saved state
     /// </summary>
