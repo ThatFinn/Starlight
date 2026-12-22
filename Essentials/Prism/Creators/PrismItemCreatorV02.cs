@@ -46,6 +46,12 @@ public record ItemRequest
     public Color? Color { get; init; }
 
     /// <summary>
+    /// The color in the vac tank
+    /// </summary>
+    /// <remarks> Null falls back to <see cref="Color"/> </remarks>
+    public Color? VacColor { get; init; }
+
+    /// <summary>
     /// It's custom model
     /// </summary>
     /// <remarks> Null keeps the template's model </remarks>
@@ -205,7 +211,7 @@ public static class PrismItemCreatorV02
         if (request.Icon == null && request.Color == null && request.Texture == null && request.Mesh == null && request.ApplyLook == null && request.FullArt == null)
             PageArt.KeepFullArtFrom(item, request.Template);
         
-        item.color = request.Color ?? request.Template.color;
+        item.color = request.VacColor ?? request.Color ?? request.Template.color;
         
         CopyFromTemplate(item, request.Template);
         
@@ -263,7 +269,7 @@ public static class PrismItemCreatorV02
             if (request.Texture != null) MaterialTextures.ApplyToHierarchy(item.prefab, request.Texture);
         }
 
-        if (request.Texture == null || request.Color.HasValue) return;
+        if (request.Texture == null || request.Color.HasValue || request.VacColor.HasValue) return;
 
         var sampled = request.Texture.AverageColor();
         if (sampled.HasValue) item.color = sampled.Value;

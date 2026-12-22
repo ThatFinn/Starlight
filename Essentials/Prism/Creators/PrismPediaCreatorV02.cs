@@ -2,6 +2,7 @@
 using System.Linq;
 using UObject = UnityEngine.Object;
 using Il2CppMonomiPark.SlimeRancher.Pedia;
+using Starlight.Prism.Data.Pedia;
 using Starlight.Prism.Lib;
 using UnityEngine.Localization;
 using Starlight.Prism.Creators.Actions;
@@ -126,6 +127,12 @@ public sealed record PediaInfo
     /// The category the entry is in
     /// </summary>
     public PediaCategoryKind? Category { get; init; }
+
+    /// <summary>
+    /// The diet and favourite food a slime's facts panel shows
+    /// </summary>
+    /// <remarks> Null = what the game works out from the diet </remarks>
+    public PediaDiet? Diet { get; init; }
 
     /// <summary>
     /// Runs when the entry is unlocked
@@ -354,6 +361,12 @@ public static class PrismPediaCreatorV02
 
         if (subject == null || info == null || !StarlightEntryPoint.prismEnablePedia) return null;
 
+        if (info.Diet != null)
+        {
+            if (subject.TryCast<SlimeDefinition>() is { } slime) slime.SetPediaDiet(info.Diet);
+            else LogWarning($"Prism: '{subject.name}' is no slime, so its Slimepedia page can't show a diet");
+        }
+
         try
         {
             return Create(new PediaRequest
@@ -381,7 +394,7 @@ public static class PrismPediaCreatorV02
     {
         if (subject == null || info == null || !StarlightEntryPoint.prismEnablePedia) return null;
 
-        return CreateRadiant(new RadiantPediaRequest
+        var entry = CreateRadiant(new RadiantPediaRequest
         {
             Subject            = subject,
             Description        = DescriptionOf(info),
@@ -390,6 +403,10 @@ public static class PrismPediaCreatorV02
             CustomUnlockAction = info.CustomUnlockAction,
             CanBeRecolored     = info.CanBeRecolored
         });
+
+        if (entry != null && info.Diet != null) entry.SetPediaDiet(info.Diet);
+
+        return entry;
     }
 
     /// <summary>
@@ -683,7 +700,7 @@ public static class PrismPediaCreatorV02
     /// The game's asset name for a category
     /// </summary>
     /// <remarks> Inverse of <see cref="CategoryFromName"/> </remarks>
-    private static string NameFromCategory(PediaCategoryKind category) => category switch
+    internal static string NameFromCategory(PediaCategoryKind category) => category switch
     {
         PediaCategoryKind.Slimes        => "Slimes",
         PediaCategoryKind.RadiantSlimes => "Radiant Slimes",

@@ -65,6 +65,59 @@ public static class PrismLibPedia
     public static bool RecolorArt(this PediaEntry entry, Starlight.Utils.ColorShift shift) =>
         entry.CanBeRecolored() && Starlight.Prism.Patches.PageArt.AddRecolor(entry, shift);
 
+    private static readonly Dictionary<System.IntPtr, PediaDiet> Diets = new();
+
+    /// <summary>
+    /// Sets the diet and favourite food the slime's Slimepedia pages show
+    /// </summary>
+    /// <remarks> Works for the game's own slimes too; the page needs the slime facts panel </remarks>
+    /// <param name="slime"> The slime </param>
+    /// <param name="diet"> What the pages show, or null for the game's own text again </param>
+    public static void SetPediaDiet(this SlimeDefinition slime, PediaDiet? diet)
+    {
+        System.ArgumentNullException.ThrowIfNull(slime);
+        SetPediaDiet(slime.Pointer, diet);
+    }
+
+    /// <summary>
+    /// Sets the diet and favourite food one Slimepedia page shows
+    /// </summary>
+    /// <remarks> Used over what is set for the slime, for example on its radiant page </remarks>
+    /// <param name="entry"> The page </param>
+    /// <param name="diet"> What the page shows, or null for the slime's again </param>
+    public static void SetPediaDiet(this PediaEntry entry, PediaDiet? diet)
+    {
+        System.ArgumentNullException.ThrowIfNull(entry);
+        SetPediaDiet(entry.Pointer, diet);
+    }
+
+    private static void SetPediaDiet(System.IntPtr pointer, PediaDiet? diet)
+    {
+        if (diet == null)
+        {
+            Diets.Remove(pointer);
+            return;
+        }
+
+        SpriteEUtil.Hold(diet.Eats?.Icon);
+        SpriteEUtil.Hold(diet.Favourite?.Icon);
+        Diets[pointer] = diet;
+    }
+
+    /// <summary>
+    /// The custom diet text of a page, or null if it has none
+    /// </summary>
+    internal static PediaDiet? PediaDietOf(PediaEntry entry)
+    {
+        if (Diets.Count == 0) return null;
+        if (Diets.TryGetValue(entry.Pointer, out var own)) return own;
+
+        var slime = entry.TryCast<IdentifiablePediaEntry>()?.IdentifiableType
+            ?? entry.TryCast<RadiantSlimePediaEntry>()?._slimeDefinition;
+
+        return slime != null && Diets.TryGetValue(slime.Pointer, out var diet) ? diet : null;
+    }
+
     internal static readonly Dictionary<PrismPediaCategoryType, PediaCategory> PediaCategories = new();
     internal static readonly Dictionary<PediaEntry, List<PrismPediaAdditionalFact>> AdditionalFactsMap = new ();
     internal static FixedPediaEntry FixedPediaEntryPrefab;

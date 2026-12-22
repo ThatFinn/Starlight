@@ -1,4 +1,7 @@
 ﻿using System;
+using System.Linq;
+using Starlight.Prism.Creators;
+using UnityEngine.Localization;
 
 namespace Starlight.Prism.Lib;
 
@@ -134,6 +137,61 @@ public static class Groups
         /// The game's group of every gadget
         /// </summary>
         public const string GadgetGroupName = "GadgetGroup";
+
+        /// <summary>
+        /// Every slime, largos included
+        /// </summary>
+        public const string Slimes = "SlimesGroup";
+
+        /// <summary>
+        /// Every base slime of the game
+        /// </summary>
+        public const string BaseSlime = "BaseSlimeGroup";
+
+        /// <summary>
+        /// Every largo
+        /// </summary>
+        public const string Largo = "LargoGroup";
+
+        /// <summary>
+        /// The tarr slimes
+        /// </summary>
+        public const string Tarr = "TarrGroup";
+
+        /// <summary>
+        /// Everything the vac can hold, except liquids
+        /// </summary>
+        public const string Vaccable = "VaccableNonLiquids";
+
+        /// <summary>
+        /// Nectar slime food
+        /// </summary>
+        public const string Nectar = "NectarFoodGroup";
+
+        /// <summary>
+        /// Crafting resources
+        /// </summary>
+        public const string Craft = "CraftGroup";
+
+        /// <summary>
+        /// Every toy
+        /// </summary>
+        public const string Toy = "ToyGroup";
+
+        /// <summary>
+        /// Every gordo slime
+        /// </summary>
+        public const string GordoSlime = "GordoGroup";
+
+        /// <summary>
+        /// Resources that are stable
+        /// </summary>
+        public const string StableResources = "StableResourcesGroup";
+
+        /// <summary>
+        /// Resources that are unstable
+        /// </summary>
+        public const string UnstableResources = "UnstableResourcesGroup";
     }
     
     private static readonly Dictionary<string, IdentifiableTypeGroup> Cache = new(StringComparer.Ordinal);
@@ -260,6 +318,7 @@ public static class Groups
             runtime._memberTypes.Add(type);
 
         Normalize(type);
+        PrismSlimeDietCreatorV02.QueueSelections();
         return true;
     }
 
@@ -323,6 +382,7 @@ public static class Groups
             if (!listed) runtime._memberGroups.Add(child);
         }
 
+        PrismSlimeDietCreatorV02.QueueSelections();
         return true;
     }
 
@@ -566,4 +626,248 @@ public static class Groups
 
     private static bool IsCopyOf(IdentifiableType? type, IdentifiableType template) =>
         type != null && Templates.TryGetValue(type.Pointer, out var source) && source == template.Pointer;
+
+    /// <summary>
+    /// Creates a group and registers it
+    /// </summary>
+    /// <param name="name"> The object name </param>
+    /// <param name="displayName"> What the Slimepedia calls it, or null for no text </param>
+    /// <param name="members"> The types it starts with </param>
+    /// <param name="children"> The groups inside it, whose members count as its own </param>
+    /// <param name="icon"> Its icon, or null for the "unavailable" icon </param>
+    /// <param name="isFood"> Whether the game sees it as a food group </param>
+    /// <returns> The group, or null if it couldn't be made </returns>
+    public static IdentifiableTypeGroup? Create(
+        string name,
+        LocalizedString? displayName = null,
+        IEnumerable<IdentifiableType>? members = null,
+        IEnumerable<IdentifiableTypeGroup>? children = null,
+        Sprite? icon = null,
+        bool isFood = false)
+    {
+        if (string.IsNullOrEmpty(name)) throw new ArgumentException("A group needs a name", nameof(name));
+
+        if (!IsGameReady)
+        {
+            LogError($"Prism: Can't create group '{name}': the game isn't ready");
+            return null;
+        }
+
+        if (Find(name) != null)
+        {
+            LogError($"Prism: Can't create group '{name}': a group with that name already exists");
+            return null;
+        }
+
+        var types  = members?.Where(type => type != null).ToList() ?? new List<IdentifiableType>();
+        var nested = children?.Where(child => child != null).ToList() ?? new List<IdentifiableTypeGroup>();
+
+        var group = ScriptableObject.CreateInstance<IdentifiableTypeGroup>();
+        group.hideFlags         = HideFlags.DontUnloadUnusedAsset;
+        group.name              = name;
+        group._localizedName    = displayName ?? PrismShortcuts.EmptyTranslation;
+        group._icon             = icon ?? PrismShortcuts.UnavailableIcon;
+        group._isFood           = isFood;
+        group._memberTypes      = new Il2CppSystem.Collections.Generic.List<IdentifiableType>();
+        group._memberGroups     = new Il2CppSystem.Collections.Generic.List<IdentifiableTypeGroup>();
+        group.AllowedCategories = new Il2CppSystem.Collections.Generic.List<IdentifiableCategory>();
+        SpriteEUtil.Hold(icon);
+
+        try
+        {
+            lookupDirector.RegisterIdentifiableTypeGroup(group);
+
+            var listed = lookupDirector._allIdentifiableTypeGroups?.items;
+            if (listed != null && !listed.Contains(group)) listed.Add(group);
+
+            var known = LookupEUtil.IdentifiableTypeGroupList?.items;
+            if (known != null && !known.Contains(group)) known.Add(group);
+        }
+        catch (Exception ex)
+        {
+            LogError($"Prism: Failed to register group '{name}'", ex);
+            return null;
+        }
+
+        ForgetLoadedGroups();
+        Cache[name] = group;
+
+        foreach (var child in nested) AddChild(group, child);
+        AddMembers(types, group);
+
+        return group;
+    }
+
+    /// <summary>
+    /// Every type in any of the groups, including the ones in groups inside them
+    /// </summary>
+    /// <remarks> Each type is listed once; chain <see cref="Within"/> and <see cref="Without(IEnumerable{IdentifiableType},string[])"/> to narrow it down </remarks>
+    public static List<IdentifiableType> Members(params string[] groupNames) =>
+        Members(FindAll(groupNames).ToArray());
+
+    /// <inheritdoc cref="Members(string[])"/>
+    public static List<IdentifiableType> Members(params IdentifiableTypeGroup[] groups)
+    {
+        ArgumentNullException.ThrowIfNull(groups);
+
+        var seen = new HashSet<IntPtr>();
+        var members = new List<IdentifiableType>();
+
+        foreach (var group in groups)
+        {
+            if (group == null) continue;
+
+            foreach (var (pointer, (type, _)) in WalkCounts(group))
+                if (seen.Add(pointer)) members.Add(type);
+        }
+
+        return members;
+    }
+
+    /// <summary>
+    /// Every type of one kind in any of the groups, for example every <see cref="SlimeDefinition"/>
+    /// </summary>
+    public static List<T> Members<T>(params string[] groupNames) where T : IdentifiableType =>
+        Members(groupNames).Select(type => type.TryCast<T>()).Where(type => type != null).ToList()!;
+
+    /// <summary>
+    /// Keeps the types that are in every one of the groups
+    /// </summary>
+    public static IEnumerable<IdentifiableType> Within(this IEnumerable<IdentifiableType> types, params string[] groupNames)
+    {
+        ArgumentNullException.ThrowIfNull(types);
+
+        var groups = FindAll(groupNames);
+        if (groups.Count < groupNames.Length) return Array.Empty<IdentifiableType>();
+
+        return types.Where(type => type != null && groups.All(group => group.IsMember(type)));
+    }
+
+    /// <summary>
+    /// Leaves out the types that are in any of the groups
+    /// </summary>
+    public static IEnumerable<IdentifiableType> Without(this IEnumerable<IdentifiableType> types, params string[] groupNames)
+    {
+        ArgumentNullException.ThrowIfNull(types);
+
+        var groups = FindAll(groupNames);
+        return types.Where(type => type != null && !groups.Any(group => group.IsMember(type)));
+    }
+
+    /// <summary>
+    /// Leaves out the given types
+    /// </summary>
+    public static IEnumerable<IdentifiableType> Without(this IEnumerable<IdentifiableType> types, params IdentifiableType[] excluded)
+    {
+        ArgumentNullException.ThrowIfNull(types);
+        ArgumentNullException.ThrowIfNull(excluded);
+
+        var pointers = excluded.Where(type => type != null).Select(type => type.Pointer).ToHashSet();
+        return types.Where(type => type != null && !pointers.Contains(type.Pointer));
+    }
+
+    /// <summary>
+    /// Whether the type is in the group or in a group inside it
+    /// </summary>
+    public static bool Contains(string groupName, IdentifiableType type)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        return Find(groupName) is { } group && group.IsMember(type);
+    }
+
+    /// <summary>
+    /// Every group the type is in, directly or through a group inside it
+    /// </summary>
+    public static List<IdentifiableTypeGroup> GroupsOf(IdentifiableType type)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        return AllLoadedGroups().Where(group => group != null && group.IsMember(type)).ToList();
+    }
+
+    /// <summary>
+    /// Adds many types to a group
+    /// </summary>
+    /// <returns> How many weren't in it before </returns>
+    public static int AddMembers(IEnumerable<IdentifiableType> types, string groupName)
+    {
+        if (Find(groupName) is { } group) return AddMembers(types, group);
+
+        LogWarning($"Prism: Can't add types to group '{groupName}': no such group");
+        return 0;
+    }
+
+    /// <inheritdoc cref="AddMembers(IEnumerable{IdentifiableType},string)"/>
+    public static int AddMembers(IEnumerable<IdentifiableType> types, IdentifiableTypeGroup group)
+    {
+        ArgumentNullException.ThrowIfNull(types);
+        ArgumentNullException.ThrowIfNull(group);
+
+        var added = 0;
+
+        foreach (var type in types.ToList())
+        {
+            if (type == null || group.IsMember(type)) continue;
+            if (Add(type, group)) added++;
+        }
+
+        return added;
+    }
+
+    /// <summary>
+    /// Removes many types from a group
+    /// </summary>
+    /// <remarks> A type that is in it through a group inside it stays; use <see cref="RemoveChild"/> for those </remarks>
+    /// <returns> How many are no longer in it </returns>
+    public static int RemoveMembers(IEnumerable<IdentifiableType> types, string groupName) =>
+        Find(groupName) is { } group ? RemoveMembers(types, group) : 0;
+
+    /// <inheritdoc cref="RemoveMembers(IEnumerable{IdentifiableType},string)"/>
+    public static int RemoveMembers(IEnumerable<IdentifiableType> types, IdentifiableTypeGroup group)
+    {
+        ArgumentNullException.ThrowIfNull(types);
+        ArgumentNullException.ThrowIfNull(group);
+
+        var removed = 0;
+
+        foreach (var type in types.ToList())
+        {
+            if (type == null || !group.IsMember(type)) continue;
+            if (Remove(type, group)) removed++;
+        }
+
+        return removed;
+    }
+
+    /// <summary>
+    /// Takes a group out of another
+    /// </summary>
+    /// <returns> True if it was directly inside the parent </returns>
+    public static bool RemoveChild(IdentifiableTypeGroup parent, IdentifiableTypeGroup child)
+    {
+        ArgumentNullException.ThrowIfNull(parent);
+        ArgumentNullException.ThrowIfNull(child);
+
+        var removed = parent._memberGroups?.Remove(child) ?? false;
+        removed |= parent.GetRuntimeObject()?._memberGroups?.Remove(child) ?? false;
+
+        return removed;
+    }
+
+    /// <summary>
+    /// The groups with these names
+    /// </summary>
+    internal static List<IdentifiableTypeGroup> FindAll(string[] groupNames)
+    {
+        ArgumentNullException.ThrowIfNull(groupNames);
+
+        var groups = new List<IdentifiableTypeGroup>();
+
+        foreach (var groupName in groupNames)
+        {
+            if (Find(groupName) is { } group) groups.Add(group);
+            else LogWarning($"Prism: There is no group called '{groupName}'");
+        }
+
+        return groups;
+    }
 }

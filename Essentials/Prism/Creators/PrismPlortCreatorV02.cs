@@ -46,6 +46,12 @@ public sealed record PlortRequest
     public Color? Color { get; init; }
 
     /// <summary>
+    /// The color in the vac tank
+    /// </summary>
+    /// <remarks> Null falls back to <see cref="Color"/> </remarks>
+    public Color? VacColor { get; init; }
+
+    /// <summary>
     /// Custom model
     /// </summary>
     /// <remarks> Null keeps the base plort's model </remarks>
@@ -115,6 +121,7 @@ public static class PrismPlortCreatorV02
             Kind         = "Plort",
             Icon         = request.Icon,
             Color        = request.Color,
+            VacColor     = request.VacColor,
             Mesh         = request.Mesh,
             Texture      = request.Texture,
             Pedia        = request.Pedia,

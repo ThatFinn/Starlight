@@ -23,6 +23,66 @@ public readonly record struct DietEntry(
     int FavouriteProductionCount);
 
 /// <summary>
+/// Many foods for a slime's diet at once, from groups or from a list
+/// </summary>
+/// <remarks> Types that join one of the groups later become food too </remarks>
+public sealed record DietSelection
+{
+    /// <summary>
+    /// The groups whose members are eaten
+    /// </summary>
+    public IReadOnlyList<IdentifiableTypeGroup> Groups { get; init; } = Array.Empty<IdentifiableTypeGroup>();
+
+    /// <summary>
+    /// Single types that are eaten as well
+    /// </summary>
+    public IReadOnlyList<IdentifiableType> Foods { get; init; } = Array.Empty<IdentifiableType>();
+
+    /// <summary>
+    /// The groups whose members are left out
+    /// </summary>
+    public IReadOnlyList<IdentifiableTypeGroup> ExceptGroups { get; init; } = Array.Empty<IdentifiableTypeGroup>();
+
+    /// <summary>
+    /// Single types that are left out
+    /// </summary>
+    public IReadOnlyList<IdentifiableType> Except { get; init; } = Array.Empty<IdentifiableType>();
+
+    /// <summary>
+    /// Whether the slime also eats its own kind when it is among the foods
+    /// </summary>
+    public bool IncludeSelf { get; init; }
+
+    /// <summary>
+    /// Whether its largos eat these too
+    /// </summary>
+    /// <remarks> Never the case when <see cref="Becomes"/> is set </remarks>
+    public bool IncludeLargos { get; init; } = true;
+
+    /// <summary>
+    /// What eating one produces
+    /// </summary>
+    /// <remarks> Null produces what the slime always does, an empty list produces nothing </remarks>
+    public IReadOnlyList<IdentifiableType>? Produces { get; init; }
+
+    /// <summary>
+    /// What the slime turns into, or null for an ordinary meal
+    /// </summary>
+    public IdentifiableType? Becomes { get; init; }
+
+    /// <summary>
+    /// Whether these are favourites, which produce extra
+    /// </summary>
+    public bool IsFavourite { get; init; }
+
+    /// <summary>
+    /// How much a favourite produces
+    /// </summary>
+    /// <remarks> 0 uses the diet's own count </remarks>
+    public int FavouriteProductionCount { get; init; }
+}
+
+/// <summary>
 /// The diet creator, used to modify what slimes eat
 /// </summary>
 public static class PrismSlimeDietCreatorV02
@@ -106,7 +166,11 @@ public static class PrismSlimeDietCreatorV02
         }
 
         if (existing.ProducesIdent == null) existing.ProducesIdent = entry.Produces;
-        if (existing.BecomesIdent == null) existing.BecomesIdent = entry.Becomes;
+
+        if (existing.BecomesIdent != null || entry.Becomes == null) return;
+
+        existing.BecomesIdent = entry.Becomes;
+        existing.MinDrive     = Mathf.Max(existing.MinDrive, MinDriveOf(entry));
     }
 
     /// <summary>
@@ -128,9 +192,11 @@ public static class PrismSlimeDietCreatorV02
             FavoriteProductionCount = favouriteCount,
             
             Driver = SlimeEmotions.Emotion.HUNGER,
-            MinDrive = 1f
+            MinDrive = MinDriveOf(entry)
         };
     }
+
+    private static float MinDriveOf(DietEntry entry) => entry.Becomes != null ? 1f : 0f;
 
     /// <summary>
     /// Rebuilds a slime's eat map from its food lists and restores Prism's entries
@@ -147,6 +213,12 @@ public static class PrismSlimeDietCreatorV02
     /// Re-adds Prism's recorded entries
     /// </summary>
     public static void ReapplyAfterRefresh(SlimeDefinition definition)
+    {
+        ReapplyEntries(definition);
+        ApplySelections(definition);
+    }
+
+    private static void ReapplyEntries(SlimeDefinition definition)
     {
         if (!CustomEntries.TryGetValue(definition.ReferenceId, out var entries)) return;
 
@@ -231,4 +303,246 @@ public static class PrismSlimeDietCreatorV02
             if (definition != null) ReapplyAfterRefresh(definition);
         }
     }
+
+    /// <summary>
+    /// Selections added to each slime, by the reference id of the slime
+    /// </summary>
+    private static readonly Dictionary<string, (SlimeDefinition Owner, List<DietSelection> Selections)> CustomSelections = new(StringComparer.Ordinal);
+
+    private static bool selectionsPending;
+
+    /// <summary>
+    /// Makes a slime eat every member of the groups
+    /// </summary>
+    /// <remarks> It doesn't eat its own kind; use a <see cref="DietSelection"/> to change that or to leave something out </remarks>
+    /// <returns> The selection, to take it out again with <see cref="RemoveSelection"/> </returns>
+    public static DietSelection AddGroups(SlimeDefinition definition, params string[] groupNames)
+    {
+        var selection = new DietSelection { Groups = Groups.FindAll(groupNames) };
+        AddSelection(definition, selection);
+        return selection;
+    }
+
+    /// <summary>
+    /// Makes a slime eat every one of the types
+    /// </summary>
+    /// <remarks> The list is read once; use <see cref="AddGroups"/> for what may gain members later </remarks>
+    /// <returns> The selection, to take it out again with <see cref="RemoveSelection"/> </returns>
+    public static DietSelection AddFoods(SlimeDefinition definition, IEnumerable<IdentifiableType> foods, bool isFavourite = false)
+    {
+        ArgumentNullException.ThrowIfNull(foods);
+
+        var selection = new DietSelection { Foods = foods.ToList(), IsFavourite = isFavourite };
+        AddSelection(definition, selection);
+        return selection;
+    }
+
+    /// <summary>
+    /// Adds many foods to a slime's diet
+    /// </summary>
+    /// <returns> False if the slime has no diet </returns>
+    public static bool AddSelection(SlimeDefinition definition, DietSelection selection)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(selection);
+
+        if (definition.Diet == null)
+        {
+            LogWarning($"Prism: Can't add foods to '{definition.name}': it has no diet");
+            return false;
+        }
+
+        if (!CustomSelections.TryGetValue(definition.ReferenceId, out var recorded))
+        {
+            recorded = (definition, new List<DietSelection>());
+            CustomSelections[definition.ReferenceId] = recorded;
+        }
+
+        recorded.Selections.Add(selection);
+
+        foreach (var eater in EatersOf(definition))
+            ApplySelections(eater);
+
+        return true;
+    }
+
+    /// <summary>
+    /// Takes a selection out of a slime's diet again
+    /// </summary>
+    /// <returns> True if the slime had it </returns>
+    public static bool RemoveSelection(SlimeDefinition definition, DietSelection selection)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(selection);
+
+        if (!CustomSelections.TryGetValue(definition.ReferenceId, out var recorded)) return false;
+        if (!recorded.Selections.Remove(selection)) return false;
+
+        if (recorded.Selections.Count == 0) CustomSelections.Remove(definition.ReferenceId);
+
+        foreach (var eater in EatersOf(definition))
+            Refresh(eater);
+
+        return true;
+    }
+
+    /// <summary>
+    /// Whether a slime's diet has the food
+    /// </summary>
+    public static bool Eats(SlimeDefinition definition, IdentifiableType food)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(food);
+
+        ApplyPendingSelections();
+
+        var eatMap = definition.Diet?.EatMap;
+        return eatMap != null && ContainsEntryFor(eatMap, food);
+    }
+
+    /// <summary>
+    /// Call after a group gained members, so the diets that use groups are filled up on the next tick
+    /// </summary>
+    internal static void QueueSelections()
+    {
+        if (selectionsPending || CustomSelections.Count == 0) return;
+
+        selectionsPending = true;
+        ExecuteInTicks(ApplyPendingSelections, 1);
+    }
+
+    private static void ApplyPendingSelections()
+    {
+        if (!selectionsPending) return;
+        selectionsPending = false;
+
+        foreach (var (owner, _) in CustomSelections.Values.ToList())
+            foreach (var eater in EatersOf(owner))
+                ApplySelections(eater);
+    }
+
+    /// <summary>
+    /// The slime and every largo it is a half of
+    /// </summary>
+    private static List<SlimeDefinition> EatersOf(SlimeDefinition definition)
+    {
+        var eaters = new List<SlimeDefinition> { definition };
+        if (definition.IsLargo) return eaters;
+
+        eaters.AddRange(slimeDefinitions.Slimes.AsEnumerable().Where(slime =>
+            slime != null && slime.IsLargo && slime.Diet != null &&
+            slime.BaseSlimes.AsEnumerable().Any(half => half != null && half.Pointer == definition.Pointer)));
+
+        return eaters;
+    }
+
+    /// <summary>
+    /// The selections a slime eats by, a largo also has the ones of its halves
+    /// </summary>
+    private static IEnumerable<(SlimeDefinition Owner, DietSelection Selection)> SelectionsFor(SlimeDefinition eater)
+    {
+        if (CustomSelections.TryGetValue(eater.ReferenceId, out var own))
+            foreach (var selection in own.Selections)
+                yield return (eater, selection);
+
+        if (!eater.IsLargo || eater.BaseSlimes == null) yield break;
+
+        foreach (var half in eater.BaseSlimes)
+        {
+            if (half == null || !CustomSelections.TryGetValue(half.ReferenceId, out var inherited)) continue;
+
+            foreach (var selection in inherited.Selections)
+                if (selection.IncludeLargos && selection.Becomes == null)
+                    yield return (half, selection);
+        }
+    }
+
+    /// <summary>
+    /// Adds what the slime's selections name and its eat map doesn't have yet
+    /// </summary>
+    private static void ApplySelections(SlimeDefinition eater)
+    {
+        if (CustomSelections.Count == 0) return;
+
+        var diet = eater.Diet;
+        if (diet?.EatMap == null) return;
+
+        var selections = SelectionsFor(eater).ToList();
+        if (selections.Count == 0) return;
+
+        var eaten = new Dictionary<IntPtr, List<SlimeDiet.EatMapEntry>>();
+        foreach (var entry in diet.EatMap)
+        {
+            if (entry?.EatsIdent == null) continue;
+
+            if (!eaten.TryGetValue(entry.EatsIdent.Pointer, out var entries))
+                eaten[entry.EatsIdent.Pointer] = entries = new List<SlimeDiet.EatMapEntry>();
+
+            entries.Add(entry);
+        }
+
+        foreach (var (owner, selection) in selections)
+        {
+            var produces = (selection.Produces ?? diet.ProduceIdents.AsEnumerable()).Where(type => type != null).ToList();
+
+            var favouriteCount = selection.FavouriteProductionCount > 0
+                ? selection.FavouriteProductionCount
+                : diet.FavoriteProductionCount;
+
+            foreach (var food in FoodsOf(selection, eater, owner))
+            {
+                if (eaten.TryGetValue(food.Pointer, out var existing))
+                {
+                    if (!selection.IsFavourite) continue;
+
+                    foreach (var entry in existing)
+                    {
+                        if (entry.IsFavorite) continue;
+
+                        entry.IsFavorite              = true;
+                        entry.FavoriteProductionCount = favouriteCount;
+                    }
+
+                    continue;
+                }
+
+                var added = produces.Count == 0
+                    ? new List<SlimeDiet.EatMapEntry> { BuildSelectionEntry(food, null, selection, favouriteCount) }
+                    : produces.Select(produced => BuildSelectionEntry(food, produced, selection, favouriteCount)).ToList();
+
+                foreach (var entry in added) diet.EatMap.Add(entry);
+                eaten[food.Pointer] = added;
+            }
+        }
+    }
+
+    private static IEnumerable<IdentifiableType> FoodsOf(DietSelection selection, SlimeDefinition eater, SlimeDefinition owner)
+    {
+        var left = selection.Except.Where(type => type != null).Select(type => type.Pointer).ToHashSet();
+
+        left.UnionWith(Groups.Members(selection.ExceptGroups.ToArray()).Select(type => type.Pointer));
+
+        if (!selection.IncludeSelf)
+        {
+            left.Add(eater.Pointer);
+            left.Add(owner.Pointer);
+        }
+
+        return Groups.Members(selection.Groups.ToArray())
+            .Concat(selection.Foods.Where(type => type != null))
+            .Where(type => !left.Contains(type.Pointer));
+    }
+
+    private static SlimeDiet.EatMapEntry BuildSelectionEntry(IdentifiableType food, IdentifiableType? produced, DietSelection selection, int favouriteCount) =>
+        new()
+        {
+            EatsIdent               = food,
+            ProducesIdent           = produced,
+            BecomesIdent            = selection.Becomes,
+            IsFavorite              = selection.IsFavourite,
+            ProductionCount         = 1,
+            FavoriteProductionCount = favouriteCount,
+            Driver                  = SlimeEmotions.Emotion.HUNGER,
+            MinDrive                = 0f
+        };
 }
