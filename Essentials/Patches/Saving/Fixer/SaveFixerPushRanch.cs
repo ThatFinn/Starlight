@@ -5,10 +5,10 @@ using Starlight.Commands;
 
 namespace Starlight.Patches.Saving.Fixer;
 
-[HarmonyPriority(-99999999)]
 [HarmonyPatch(typeof(GameModelPushHelpers), nameof(GameModelPushHelpers.PushRanch))]
 internal static class SaveFixerPushRanch
 {
+    [HarmonyPriority(-99999999)]
     internal static void Prefix(GameModel gameModel, dynamic ranch, ILoadReferenceTranslation loadReferenceTranslation)
     {
         try

@@ -5,12 +5,12 @@ using Starlight.Storage;
 
 namespace Starlight.Patches.Saving;
 
-[HarmonyPriority(99999999)]
 [HarmonyPatch(typeof(GameModelPullHelpers), nameof(GameModelPullHelpers.PullGame))]
 internal static class CustomSaveDataSavePatch
 {
     internal const string DataPrefix = "StarlightDataV01";
     internal const string DataPrefixOwn = "StarlightCoreDataV01";
+    [HarmonyPriority(99999999)]
     internal static void Postfix(GameModel gameModel,SavedGameInfoProvider savedGameInfoProvider,
         ISaveReferenceTranslation saveReferenceTranslation, GameMetadata metadata, ref dynamic __result )
     {

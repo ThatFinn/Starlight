@@ -6,7 +6,6 @@ namespace Starlight.Patches.Saving.Fixer;
 /// <summary>
 /// Takes Pedia entries that no longer exist out of a save
 /// </summary>
-[HarmonyPriority(-99999999)]
 [HarmonyPatch(typeof(GameModelPushHelpers), nameof(GameModelPushHelpers.PushGame))]
 internal static class SaveFixerPushPedia
 {
@@ -16,6 +15,7 @@ internal static class SaveFixerPushPedia
         catch (Exception) { return true; }
     }
 
+    [HarmonyPriority(-99999999)]
     internal static void Prefix(ISaveReferenceTranslation saveReferenceTranslation, GameV11 gameState)
     {
         var ids = gameState?.Pedia?.UnlockedIds;

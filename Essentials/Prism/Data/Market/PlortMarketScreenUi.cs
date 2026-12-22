@@ -85,9 +85,9 @@ public static class PlortMarketScreenUi
 }
 
 [HarmonyPatch(typeof(MarketUI), nameof(MarketUI.Start))]
-[HarmonyPriority(-99999998)]
 internal static class PlortMarketScreenUiPatch
 {
+    [HarmonyPriority(-99999998)]
     public static void Prefix(MarketUI __instance)
     {
         try

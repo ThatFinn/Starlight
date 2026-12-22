@@ -7,7 +7,6 @@ namespace Starlight.Patches.Saving.Fixer;
 /// <summary>
 /// Takes weather that no longer exists out of a save
 /// </summary>
-[HarmonyPriority(-99999999)]
 [HarmonyPatch(typeof(WeatherModel), nameof(WeatherModel.Push))]
 internal static class SaveFixerPushWeather
 {
@@ -23,6 +22,7 @@ internal static class SaveFixerPushWeather
         catch (Exception) { return true; }
     }
 
+    [HarmonyPriority(-99999999)]
     internal static void Prefix(WeatherV01 persistence, ILoadReferenceTranslation lookups)
     {
         if (StarlightEntryPoint.disableFixSaves || persistence?.Entries == null) return;

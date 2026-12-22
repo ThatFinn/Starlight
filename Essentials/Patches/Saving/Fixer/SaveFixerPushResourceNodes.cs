@@ -6,7 +6,6 @@ namespace Starlight.Patches.Saving.Fixer;
 /// <summary>
 /// Takes items that no longer exist out of saved resource nodes
 /// </summary>
-[HarmonyPriority(-99999999)]
 [HarmonyPatch(typeof(GameModelPushHelpers), nameof(GameModelPushHelpers.PushResourceNodes))]
 internal static class SaveFixerPushResourceNodes
 {
@@ -16,6 +15,7 @@ internal static class SaveFixerPushResourceNodes
         catch (Exception) { return true; }
     }
 
+    [HarmonyPriority(-99999999)]
     internal static void Prefix(Il2CppSystem.Collections.Generic.Dictionary<string, ResourceNodeV01> worldResourceNodes, ILoadReferenceTranslation loadReferenceTranslation)
     {
         if (StarlightEntryPoint.disableFixSaves || worldResourceNodes == null) return;

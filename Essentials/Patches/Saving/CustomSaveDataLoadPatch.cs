@@ -7,7 +7,6 @@ using Starlight.Storage;
 
 namespace Starlight.Patches.Saving;
 
-[HarmonyPriority(99999999)]
 [HarmonyPatch(typeof(GameModelPushHelpers), nameof(GameModelPushHelpers.PushGame))]
 internal static class CustomSaveDataLoadPatch
 {
@@ -28,6 +27,7 @@ internal static class CustomSaveDataLoadPatch
         _rootSaves = new Dictionary<StarlightExpansionV01, (RootSave, LoadingGameSessionData)>();
         _noRootSaves = new Dictionary<StarlightExpansionV01, LoadingGameSessionData>();
     }
+    [HarmonyPriority(99999999)]
     internal static void Prefix(ActorIdProvider actorIdProvider, ISaveReferenceTranslation saveReferenceTranslation, dynamic gameState, GameModel gameModel)
     {
         bool hasExecutedOwn = false;

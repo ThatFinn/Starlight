@@ -3,7 +3,6 @@ using Il2CppMonomiPark.SlimeRancher.DataModel;
 
 namespace Starlight.Patches.Saving.Fixer;
 
-[HarmonyPriority(-99999999)]
 [HarmonyPatch(typeof(GameModelPushHelpers), nameof(GameModelPushHelpers.PushPlayer))]
 internal static class SaveFixerPushPlayer
 {
@@ -13,6 +12,7 @@ internal static class SaveFixerPushPlayer
         catch (Exception e) { return true; }
         return false;
     }
+    [HarmonyPriority(-99999999)]
     internal static void Prefix(GameModel gameModel, dynamic player, ILoadReferenceTranslation loadReferenceTranslation)
     {
         try
