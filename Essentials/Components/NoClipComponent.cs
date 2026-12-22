@@ -52,6 +52,28 @@ internal class NoClipComponent : MonoBehaviour
         playerSettings.AutoSimulation = false;
         playerMotor.SetCapsuleCollisionsActivation(false);
         playerMotor.Capsule.enabled = false;
+
+        TakeOff();
+    }
+
+    private static void TakeOff()
+    {
+        try
+        {
+            var status = playerMotor.GroundingStatus;
+
+            if (!status.FoundAnyGround && !status.IsStableOnGround) return;
+
+            status.FoundAnyGround = false;
+            status.IsStableOnGround = false;
+            playerMotor.GroundingStatus = status;
+
+            playerController.PostGroundingUpdate(Time.deltaTime);
+        }
+        catch (Exception exception)
+        {
+            LogWarning($"No clip: the player could not be taken off the ground: {exception.Message}");
+        }
     }
 
     private void Update()
