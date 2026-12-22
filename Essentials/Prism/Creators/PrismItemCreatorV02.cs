@@ -92,7 +92,10 @@ public record ItemRequest
     /// <summary>
     /// The large picture on the item's Slimepedia page
     /// </summary>
-    /// <remarks> Without one the Slimepedia page shows the icon </remarks>
+    /// <remarks>
+    /// Without one the Slimepedia page shows the template's picture if the icon is a recolor of the template's,
+    /// otherwise the icon
+    /// </remarks>
     public Sprite? FullArt { get; init; }
 
     /// <summary>
@@ -210,6 +213,9 @@ public static class PrismItemCreatorV02
         
         if (request.Icon == null && request.Color == null && request.Texture == null && request.Mesh == null && request.ApplyLook == null && request.FullArt == null)
             PageArt.KeepFullArtFrom(item, request.Template);
+        
+        if (request.FullArt == null)
+            PageArt.RegisterRecolorOf(item, item.icon, request.Template.FullArtReference, request.Template.icon);
         
         item.color = request.VacColor ?? request.Color ?? request.Template.color;
         

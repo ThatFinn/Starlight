@@ -95,7 +95,10 @@ public sealed record SlimeRequest
     /// <summary>
     /// The large picture on its Slimepedia page
     /// </summary>
-    /// <remarks> Without one the page shows the icon (in low quality) </remarks>
+    /// <remarks>
+    /// Without one the page shows the base slime's picture, recolored like the icon;
+    /// An <see cref="Icon"/> that isn't a recolor of the base slime's is shown itself (in low quality)
+    /// </remarks>
     public Sprite? FullArt { get; init; }
 
     /// <summary>
@@ -239,6 +242,9 @@ public static class PrismSlimeCreatorV02
         
         if (request.Palette.HasValue && request.Icon == null && request.FullArt == null)
             PageArt.RegisterRecolor(definition, appearanceSource.FullArtReference ?? baseAppearance._fullArt, baseAppearance._colorPalette.Middle, request.Palette.Value.Middle);
+        
+        if (request.Icon != null && request.FullArt == null)
+            PageArt.RegisterRecolorOf(definition, request.Icon, appearanceSource.FullArtReference ?? baseAppearance._fullArt, appearanceSource.icon, baseAppearance._icon);
         
         if (request.Palette.HasValue && request.Icon == null)
             appearance._icon = SpriteEUtil.Recolor(baseAppearance._icon, baseAppearance._colorPalette.Middle, request.Palette.Value.Middle) ?? appearance._icon;

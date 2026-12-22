@@ -1,4 +1,6 @@
-﻿namespace Starlight.Utils;
+﻿using System.Linq;
+
+namespace Starlight.Utils;
 
 /// <summary>
 /// Sprites made from code;
@@ -7,6 +9,8 @@
 public static class SpriteEUtil
 {
     private static readonly List<Object> Held = new();
+
+    private static readonly Dictionary<System.IntPtr, (Sprite Source, ColorShift[] Shifts)> Recolored = new();
 
     /// <summary>
     /// Holds on to a texture, sprite or mesh made from code, for as long as the game runs.
@@ -33,6 +37,20 @@ public static class SpriteEUtil
         if (texture != null) Hold<Object>(texture);
 
         return sprite;
+    }
+
+    /// <summary>
+    /// The sprite a recolored one was made from, and how its colors changed
+    /// </summary>
+    /// <returns> False when the sprite wasn't made by <see cref="Recolor(Sprite, ColorShift)"/> </returns>
+    internal static bool TryGetRecolor(this Sprite? sprite, out Sprite source, out ColorShift[] shifts)
+    {
+        source = null!;
+        shifts = System.Array.Empty<ColorShift>();
+        if (sprite == null || !Recolored.TryGetValue(sprite.Pointer, out var recolor)) return false;
+
+        (source, shifts) = recolor;
+        return true;
     }
 
     /// <summary>
@@ -92,7 +110,13 @@ public static class SpriteEUtil
             var sprite = Sprite.Create(copy, new Rect(0, 0, width, height), pivot, source.pixelsPerUnit);
             sprite.hideFlags = HideFlags.DontUnloadUnusedAsset;
             sprite.name = source.name + "Recolored";
-            return sprite.Hold();
+            sprite.Hold();
+
+            Recolored[sprite.Pointer] = source.TryGetRecolor(out var original, out var earlier)
+                ? (original, earlier.Append(shift).ToArray())
+                : (source, new[] { shift });
+
+            return sprite;
         }
         catch (Exception exception)
         {

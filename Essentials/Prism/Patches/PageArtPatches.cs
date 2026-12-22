@@ -133,6 +133,25 @@ internal static class PageArt
     }
 
     /// <summary>
+    /// Registers the recolor an icon was made with for the big picture too
+    /// </summary>
+    /// <remarks> Does nothing for icons that aren't a recolor of one of the template's </remarks>
+    /// <param name="type"> The created thing </param>
+    /// <param name="icon"> Its icon </param>
+    /// <param name="art"> The template's picture </param>
+    /// <param name="templateIcons"> The template's icons </param>
+    internal static void RegisterRecolorOf(IdentifiableType type, Sprite? icon, AssetReferenceT<Sprite>? art, params Sprite?[] templateIcons)
+    {
+        var guid = art?.AssetGUID;
+        if (type == null || string.IsNullOrEmpty(guid)) return;
+
+        if (!icon.TryGetRecolor(out var source, out var shifts)) return;
+        if (!templateIcons.Any(templateIcon => templateIcon != null && templateIcon == source)) return;
+
+        Recolors[type.Pointer] = new Pending(type, type.name, guid, shifts.ToList());
+    }
+
+    /// <summary>
     /// Adds a color shift to a created thing's art
     /// </summary>
     /// <returns> Whether it was recolored or not </returns>
