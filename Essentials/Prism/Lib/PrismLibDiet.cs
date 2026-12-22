@@ -92,16 +92,18 @@ public static class PrismLibDiet
     }
 
     /// <summary>
-    /// Adds an item to the slime's produce list
+    /// Adds an item to the slime's produce list and refreshes its eat map
     /// </summary>
+    /// <remarks> The first item is the small icon on the slime's Slimepedia page </remarks>
     /// <param name="prismSlime">The slime to modify</param>
     /// <param name="identifiableType">The item to add</param>
     public static void AddEatProduction(this PrismSlime prismSlime, IdentifiableType identifiableType)
     {
         prismSlime.GetSlimeDiet().ProduceIdents = prismSlime.GetSlimeDiet().ProduceIdents.AddToNew(identifiableType);
+        prismSlime.RefreshEatMap();
     }
     /// <summary>
-    /// Sets an item in the slime's produce list
+    /// Sets an item in the slime's produce list and refreshes its eat map
     /// </summary>
     /// <param name="prismSlime">The slime to modify</param>
     /// <param name="identifiableType">The item to set</param>
@@ -109,9 +111,10 @@ public static class PrismLibDiet
     public static void SetEatProduction(this PrismSlime prismSlime, IdentifiableType identifiableType, int index)
     {
         prismSlime.GetSlimeDiet().ProduceIdents[index] = identifiableType;
+        prismSlime.RefreshEatMap();
     }
     /// <summary>
-    /// Removes an item from the slime's produce list
+    /// Removes an item from the slime's produce list and refreshes its eat map
     /// </summary>
     /// <param name="prismSlime">The slime to modify</param>
     /// <param name="identifiableType">The item to remove</param>
@@ -119,6 +122,7 @@ public static class PrismLibDiet
     public static void RemoveEatProduction(this PrismSlime prismSlime, IdentifiableType identifiableType, int index)
     {
         prismSlime.GetSlimeDiet().ProduceIdents = prismSlime.GetSlimeDiet().ProduceIdents.RemoveToNew(identifiableType);
+        prismSlime.RefreshEatMap();
     }
 
     /// <summary>

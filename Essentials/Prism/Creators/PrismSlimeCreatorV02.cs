@@ -60,6 +60,12 @@ public sealed record SlimeRequest
     public Color? VacColor { get; init; }
 
     /// <summary>
+    /// What the slime produces when it eats, normally its plort
+    /// </summary>
+    /// <remarks> The first one is the small icon on its Slimepedia page; Null / Empty = none </remarks>
+    public IReadOnlyList<IdentifiableType>? Plorts { get; init; }
+
+    /// <summary>
     /// The slime's favourite slime toys
     /// </summary>
     /// <remarks> Null / Empty = none </remarks>
@@ -243,6 +249,11 @@ public static class PrismSlimeCreatorV02
             .ToIl2CppArray();
 
         definition.Diet = PrismSlimeDietCreatorV02.Create(baseSlime);
+        definition.Diet.ProduceIdents = (request.Plorts ?? Array.Empty<IdentifiableType>())
+            .Where(plort => plort != null)
+            .ToArray()
+            .ToIl2CppArray();
+
         definition.prefab = BuildPrefab(name, baseSlime, definition, appearance);
         ComponentEdit.ApplyEdits(definition.prefab, request.Components);
 
@@ -261,6 +272,9 @@ public static class PrismSlimeCreatorV02
         
         if (request.EdibleByTarrs)
             RefreshTarrDiet();
+
+        if (definition.Diet.ProduceIdents.Length > 0)
+            PrismSlimeDietCreatorV02.Refresh(definition);
 
         SlimeEvents.Register(definition, request.Actions);
         PrismSync.Register(definition, request.Components);
