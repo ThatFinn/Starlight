@@ -23,6 +23,16 @@ public class StarlightConsole : StarlightMenu
 
     internal static readonly LKey OpenKey = LKey.F11;
     internal static readonly LMultiKey OpenKey2 = new (LKey.Tab, LKey.LeftControl);
+
+    internal static readonly StarlightKeybind CloseKeybind = new()
+    {
+        Id         = "starlight.close_console",
+        Name       = "Close the console",
+        Owner      = "Starlight",
+        Default    = LKey.Escape,
+        Action     = () => { },
+        InGameOnly = false,
+    };
     
     private RectTransform _openMenu;
     private readonly List<string> _messageHistory = new ();
@@ -67,6 +77,7 @@ public class StarlightConsole : StarlightMenu
         requiredFeatures = new List<FeatureFlag>() { EnableConsole }.ToArray();
         openActions = new List<MenuActions> { MenuActions.PauseGameFalse, MenuActions.DisableInput }.ToArray();
         closeActions = new List<MenuActions> { MenuActions.UnPauseGameFalse, MenuActions.EnableInput }.ToArray();
+        StarlightKeybindManager.Register(CloseKeybind);
     }
 
     protected override void OnStart()
@@ -384,6 +395,12 @@ public class StarlightConsole : StarlightMenu
         } catch { }
 
         if (!_openMenu) return;
+
+        if (!MenuEUtil.isAnyPopUpOpen && CloseKeybind.Key != LKey.None && CloseKeybind.Key.OnKeyDown())
+        {
+            Close();
+            return;
+        }
         
         if (ResolutionChanged)
         {
