@@ -4,6 +4,7 @@ using CppList = Il2CppSystem.Collections.Generic;
 using Il2CppMonomiPark.SlimeRancher.Slime;
 using Starlight.Prism.Lib;
 using Starlight.Prism.Data.Native;
+using UnityEngine.Localization;
 
 namespace Starlight.Prism.Creators;
 
@@ -384,6 +385,71 @@ public static class PrismSlimeDietCreatorV02
             Refresh(eater);
 
         return true;
+    }
+
+    /// <summary>
+    /// The diet texts shown when looking at a slime, by the reference id of the slime
+    /// </summary>
+    private static readonly Dictionary<string, (SlimeDefinition Owner, LocalizedString Text)> HoverTexts = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Sets the diet shown under a slime's name when the player looks at it
+    /// </summary>
+    /// <param name="definition"> The slime or largo </param>
+    /// <param name="text"> What it eats, without the "Diet:" in front, or null to show the game's text again </param>
+    public static void SetHoverText(SlimeDefinition definition, LocalizedString? text)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+
+        if (text == null) HoverTexts.Remove(definition.ReferenceId);
+        else HoverTexts[definition.ReferenceId] = (definition, text);
+    }
+
+    /// <summary>
+    /// The texts and food groups to show for a slime
+    /// </summary>
+    /// <returns> Null if neither it nor, for a largo, one of its halves has a text </returns>
+    internal static (List<LocalizedString> Texts, List<IdentifiableTypeGroup> Groups)? HoverDietOf(SlimeDefinition definition)
+    {
+        if (HoverTexts.Count == 0) return null;
+
+        var texts = new List<LocalizedString>();
+        var groups = new List<IdentifiableTypeGroup>();
+
+        if (HoverTexts.TryGetValue(definition.ReferenceId, out var own))
+        {
+            texts.Add(own.Text);
+            return (texts, groups);
+        }
+
+        if (!definition.IsLargo || definition.BaseSlimes == null) return null;
+
+        foreach (var half in definition.BaseSlimes)
+        {
+            if (half == null) continue;
+
+            if (HoverTexts.TryGetValue(half.ReferenceId, out var inherited))
+            {
+                texts.Add(inherited.Text);
+                continue;
+            }
+
+            foreach (var group in half.Diet?.MajorFoodIdentifiableTypeGroups.AsEnumerable() ?? Enumerable.Empty<IdentifiableTypeGroup>())
+                if (group != null && groups.All(known => known.Pointer != group.Pointer)) groups.Add(group);
+        }
+
+        return texts.Count == 0 ? null : (texts, groups);
+    }
+
+    /// <summary>
+    /// The slime with a text whose diet has exactly this group array
+    /// </summary>
+    internal static SlimeDefinition? HoverOwnerOf(IntPtr majorFoodGroups)
+    {
+        foreach (var (owner, _) in HoverTexts.Values)
+            if (owner != null && owner.Diet?.MajorFoodIdentifiableTypeGroups?.Pointer == majorFoodGroups) return owner;
+
+        return null;
     }
 
     /// <summary>
