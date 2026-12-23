@@ -22,7 +22,12 @@ public static class PlortMarket
     /// <param name="baseValue"> What one sells for before the market moves </param>
     /// <param name="fullSaturation"> Sales until the price drops down; zero or fewer uses the default </param>
     /// <returns> False if the price is not positive and therefore not sellable </returns>
-    public static bool MakeSellable(IdentifiableType plort, float baseValue, float fullSaturation)
+    public static bool MakeSellable(IdentifiableType plort, float baseValue, float fullSaturation) =>
+        MakeSellable(plort, baseValue, fullSaturation, null);
+
+    /// <inheritdoc cref="MakeSellable(IdentifiableType,float,float)"/>
+    /// <param name="after"> The plort it comes right after on the board, null for the end </param>
+    public static bool MakeSellable(IdentifiableType plort, float baseValue, float fullSaturation, IdentifiableType? after)
     {
         ArgumentNullException.ThrowIfNull(plort);
 
@@ -30,7 +35,7 @@ public static class PlortMarket
         if (fullSaturation <= 0f) fullSaturation = DefaultSaturation;
 
         pricing[plort] = (baseValue, fullSaturation);
-        PlortMarketListing.Add(plort);
+        PlortMarketListing.Add(plort, after);
 
         return true;
     }

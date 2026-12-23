@@ -90,10 +90,28 @@ internal static class PrismLibPlots
     }
 
     /// <summary>
-    /// Adds an entry to the menu of the empty plot, after the ones it has
+    /// Adds an entry to the menu of the empty plot, after the ones it has or after the given one
     /// </summary>
     /// <returns> The entry, or null if the template can't be bought there </returns>
-    internal static PlotPatchPurchaseItemModel? AddPlotItem(LandPlot.Id template, string name)
+    internal static PlotPatchPurchaseItemModel? AddPlotItem(LandPlot.Id template, string name, LandPlot.Id? after = null)
+    {
+        if (FindPlotItem(template) is not { } found) return null;
+
+        var copy = Copy(found.Items[found.Index].Cast<PlotPatchPurchaseItemModel>(), name);
+
+        if (after.HasValue && FindPlotItem(after.Value) is { } place)
+        {
+            place.Items.Insert(place.Index + 1, copy);
+            return copy;
+        }
+
+        if (after.HasValue) LogWarning($"Prism: Can't put landplot '{name}' after {after.Value}: the menu doesn't have it");
+
+        found.Items.Add(copy);
+        return copy;
+    }
+
+    private static (CppCollections.List<PlotPurchaseItemModel> Items, int Index)? FindPlotItem(LandPlot.Id plot)
     {
         var categories = CategoriesOf(LandPlot.Id.EMPTY);
 
@@ -106,12 +124,7 @@ internal static class PrismLibPlots
                 var item = items[j]?.TryCast<PlotPatchPurchaseItemModel>();
                 var sold = item?.PlotPrefab ? item!.PlotPrefab.GetComponent<LandPlot>() : null;
 
-                if (!sold || sold!.TypeId != template) continue;
-
-                var copy = Copy(item!, name);
-
-                items.Add(copy);
-                return copy;
+                if (sold && sold!.TypeId == plot) return (items, j);
             }
         }
 
@@ -263,6 +276,24 @@ internal static class PrismLibPlots
 
         items.Insert(index + 1, item);
         return item;
+    }
+
+    /// <summary>
+    /// Moves the menu entry of an upgrade right after another one
+    /// </summary>
+    /// <returns> False if the plot doesn't have both </returns>
+    internal static bool MoveAfter(LandPlot.Id plot, LandPlot.Upgrade upgrade, LandPlot.Upgrade after)
+    {
+        if (upgrade == after || !TryFind(plot, after, out _, out _) || !TryFind(plot, upgrade, out var category, out var index)) return false;
+
+        var item = category.items[index];
+
+        category.items.RemoveAt(index);
+
+        TryFind(plot, after, out category, out index);
+        category.items.Insert(index + 1, item);
+
+        return true;
     }
 
     /// <summary>

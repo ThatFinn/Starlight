@@ -176,6 +176,65 @@ public static class PrismLibPedia
         return false;
     }
 
+    private const string FirstAfterSlimes = "Tarr";
+
+    /// <summary>
+    /// What each created page comes right after
+    /// </summary>
+    private static readonly Dictionary<System.IntPtr, Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase> After = new();
+
+    /// <summary>
+    /// Says which page, or which thing's page, a created page comes right after
+    /// </summary>
+    internal static void SetAfter(PediaEntry entry, Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase? after)
+    {
+        if (after != null) After[entry.Pointer] = after;
+    }
+
+    /// <summary>
+    /// Adds a page to a category at a specific place
+    /// </summary>
+    internal static void Place(PediaCategory category, PediaRuntimeCategory? runtime, PediaEntry entry)
+    {
+        if (!category._items.Contains(entry))
+        {
+            var items = new List<PediaEntry>(category._items);
+
+            items.Insert(PlaceOf(entry, items), entry);
+            category._items = items.ToArray();
+        }
+
+        if (runtime == null || runtime._items.Contains(entry)) return;
+
+        var shown = new List<PediaEntry>();
+        for (var i = 0; i < runtime._items.Count; i++) shown.Add(runtime._items[i]);
+
+        runtime._items.Insert(PlaceOf(entry, shown), entry);
+    }
+
+    private static int PlaceOf(PediaEntry entry, List<PediaEntry> items)
+    {
+        if (After.TryGetValue(entry.Pointer, out var after) && after != null)
+        {
+            var index = items.FindIndex(item => item != null && (item.Pointer == after.Pointer || SubjectOf(item)?.Pointer == after.Pointer));
+            if (index >= 0) return index + 1;
+
+            LogWarning($"Prism: Slimepedia page '{entry.name}' is at its default place, the page it should come after isn't in its category");
+        }
+
+        var slime = entry.TryCast<IdentifiablePediaEntry>()?.IdentifiableType?.TryCast<SlimeDefinition>();
+        var tarr  = slime != null && !slime.IsLargo ? items.FindIndex(item => item != null && item.name == FirstAfterSlimes) : -1;
+
+        return tarr >= 0 ? tarr : items.Count;
+    }
+
+    private static IdentifiableType? SubjectOf(PediaEntry? entry)
+    {
+        if (entry == null) return null;
+
+        return entry.TryCast<IdentifiablePediaEntry>()?.IdentifiableType ?? entry.TryCast<RadiantSlimePediaEntry>()?.SlimeDefinition;
+    }
+
     /// <summary>
     /// The key the save's translation table uses
     /// </summary>

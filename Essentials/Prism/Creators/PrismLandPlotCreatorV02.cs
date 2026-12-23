@@ -31,6 +31,12 @@ public record LandPlotRequest
     public LandPlot.Id Template { get; init; } = LandPlot.Id.CORRAL;
 
     /// <summary>
+    /// The plot it comes right after in the menu
+    /// </summary>
+    /// <remarks> Null = the end of the menu </remarks>
+    public LandPlot.Id? After { get; init; }
+
+    /// <summary>
     /// The description in the menu
     /// </summary>
     /// <remarks> Null = the template's description </remarks>
@@ -142,7 +148,7 @@ public static class PrismLandPlotCreatorV02
         }
 
         var template = PrismLibPlots.PrefabOf(request.Template);
-        var item     = template ? PrismLibPlots.AddPlotItem(request.Template, stableName + Kind) : null;
+        var item     = template ? PrismLibPlots.AddPlotItem(request.Template, stableName + Kind, request.After) : null;
 
         if (item == null)
         {

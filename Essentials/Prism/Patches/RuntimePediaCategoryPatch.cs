@@ -32,10 +32,7 @@ internal class RuntimePediaCategoryPatch
             {
                 if (PrismLibPedia.AlreadyPresent(__result, pedia)) continue;
 
-                if (!__instance._items.Contains(pedia))
-                    __instance._items = __instance._items.AddToNew(pedia);
-                if (!__result._items.Contains(pedia))
-                     __result._items.Add(pedia);
+                PrismLibPedia.Place(__instance, __result, pedia);
             }
         }
     }

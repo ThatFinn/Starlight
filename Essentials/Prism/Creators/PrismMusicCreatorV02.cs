@@ -59,6 +59,12 @@ public record MusicRequest
     /// What decides whether the track is available or not
     /// </summary>
     public CompositeQueryComponent? AvailableCondition { get; init; }
+
+    /// <summary>
+    /// The track it comes right after
+    /// </summary>
+    /// <remarks> Null = the last track </remarks>
+    public MusicPlayerMusicDefinition? After { get; init; }
 }
 
 /// <summary>
@@ -80,6 +86,8 @@ public static class PrismMusicCreatorV02
     private static readonly Dictionary<string, MusicPlayerMusicDefinition> Created = new(StringComparer.Ordinal);
 
     private static readonly Dictionary<string, string> LegacyGuids = new(StringComparer.Ordinal);
+
+    private static readonly Dictionary<string, MusicPlayerMusicDefinition> After = new(StringComparer.Ordinal);
 
     /// <summary>
     /// The files corresponding to their reference id
@@ -174,6 +182,7 @@ public static class PrismMusicCreatorV02
         }
 
         Created[referenceId] = track;
+        if (request.After != null) After[referenceId] = request.After;
         Register(track);
 
         return new CreatedMusic(track, referenceId, objectName);
@@ -228,7 +237,7 @@ public static class PrismMusicCreatorV02
         try
         {
             var list = lookupDirector._configuration?.AllMusicTracks;
-            if (list != null && !list._items.Contains(track))
+            if (list != null && TracksIn(list, new HashSet<IntPtr>()).All(listed => listed.Pointer != track.Pointer) && !InsertAfter(list, track, new HashSet<IntPtr>()))
                 list._items.Add(track);
 
             SaveTables.Register(SaveTables.Translation?._musicPlayerTranslation, track.ReferenceId, track);
@@ -244,6 +253,24 @@ public static class PrismMusicCreatorV02
         }
     }
 
+    private static bool InsertAfter(
+        Il2CppMonomiPark.SlimeRancher.Audio.Music.MusicPlayerMusicDefinitionList? list, MusicPlayerMusicDefinition track, HashSet<IntPtr> visited)
+    {
+        if (list == null || !visited.Add(list.Pointer) || !After.TryGetValue(track.Guid, out var after) || after == null) return false;
+
+        var index = list._items.IndexOf(after);
+        if (index >= 0)
+        {
+            list._items.Insert(index + 1, track);
+            return true;
+        }
+
+        foreach (var subList in list._subLists)
+            if (InsertAfter(subList, track, visited)) return true;
+
+        return false;
+    }
+
     /// <summary>
     /// Adds a music track to the Slimepedia's music player
     /// </summary>
@@ -252,7 +279,34 @@ public static class PrismMusicCreatorV02
         foreach (var category in GetAll<MusicPediaCategory>())
         {
             var runtime = category.GetTypedRuntimeCategory()?.TryCast<MusicPediaRuntimeCategory>();
-            runtime?.AddDynamicItem(track);
+            if (runtime == null || IndexOf(runtime, track) >= 0) continue;
+
+            runtime.AddDynamicItem(track);
+            MoveInPlayer(runtime, track);
         }
+    }
+
+    private static void MoveInPlayer(MusicPediaRuntimeCategory runtime, MusicPlayerMusicDefinition track)
+    {
+        if (!After.TryGetValue(track.Guid, out var after) || after == null) return;
+
+        var from = IndexOf(runtime, track);
+        var to   = IndexOf(runtime, after);
+        if (from < 0 || to < 0 || from == to) return;
+
+        var item = runtime._items[from];
+
+        runtime._items.RemoveAt(from);
+        runtime._items.Insert(from < to ? to : to + 1, item);
+
+        for (var i = 0; i < runtime._items.Count; i++) runtime._items[i].Index = i;
+    }
+
+    private static int IndexOf(MusicPediaRuntimeCategory runtime, MusicPlayerMusicDefinition track)
+    {
+        for (var i = 0; i < runtime._items.Count; i++)
+            if (runtime._items[i]?.Track is { } listed && listed.Pointer == track.Pointer) return i;
+
+        return -1;
     }
 }

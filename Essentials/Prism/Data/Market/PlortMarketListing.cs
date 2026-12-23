@@ -16,12 +16,24 @@ public static class PlortMarketListing
     
     private static readonly HashSet<IntPtr> Excluded = new();
 
+    private static readonly List<(IdentifiableType Plort, IdentifiableType After)> Moves = new();
+
     /// <summary>
     /// Adds a plort to the board
     /// </summary>
-    public static void Add(IdentifiableType plort)
+    public static void Add(IdentifiableType plort) => Add(plort, null);
+
+    /// <inheritdoc cref="Add(IdentifiableType)"/>
+    /// <param name="after"> The plort it comes right after, null for the end </param>
+    public static void Add(IdentifiableType plort, IdentifiableType? after)
     {
         ArgumentNullException.ThrowIfNull(plort);
+
+        if (after != null)
+        {
+            Moves.RemoveAll(move => move.Plort.Pointer == plort.Pointer);
+            Moves.Add((plort, after));
+        }
 
         if (Listed.Any(listed => listed.Plort.Pointer == plort.Pointer)) return;
 
@@ -58,6 +70,8 @@ public static class PlortMarketListing
 
         if (Excluded.Contains(board._config.Pointer)) return;
         
+        RestoreOriginal(board._config);
+
         var screens = StarlightEntryPoint.prismSecondMarketScreen ? 2 : 1;
         var room = CapacityOf(board) * screens - (board._config._plorts?.Length ?? 0);
 
@@ -76,7 +90,52 @@ public static class PlortMarketListing
             config._plorts = config._plorts.AddToNew(new PlortEntry { IdentType = plort });
             added++;
         }
+
+        if (Moves.Count > 0) ApplyMoves(config);
     }
+
+    /// <summary>
+    /// The entries each configuration had at first
+    /// </summary>
+    private static readonly Dictionary<IntPtr, (MarketUIConfiguration Config, PlortEntry[] Entries)> Originals = new();
+
+    /// <summary>
+    /// Puts back the game's own plorts that went to the second screen, since that takes them out of the configuration
+    /// </summary>
+    private static void RestoreOriginal(MarketUIConfiguration config)
+    {
+        if (Moves.Count == 0 || config._plorts == null) return;
+
+        if (!Originals.TryGetValue(config.Pointer, out var original))
+        {
+            Originals[config.Pointer] = (config, config._plorts.ToArray());
+            return;
+        }
+
+        var entries = original.Entries.ToList();
+        entries.AddRange(config._plorts.Where(entry => entry?.IdentType != null && !entries.Exists(known => Sells(known, entry.IdentType))).ToList());
+
+        config._plorts = entries.ToArray();
+    }
+
+    private static void ApplyMoves(MarketUIConfiguration config)
+    {
+        var entries = config._plorts.ToList();
+
+        foreach (var (plort, after) in Moves)
+        {
+            var entry = entries.Find(candidate => Sells(candidate, plort));
+            if (entry == null || plort.Pointer == after.Pointer || !entries.Exists(candidate => Sells(candidate, after))) continue;
+
+            entries.Remove(entry);
+            entries.Insert(entries.FindIndex(candidate => Sells(candidate, after)) + 1, entry);
+        }
+
+        config._plorts = entries.ToArray();
+    }
+
+    private static bool Sells(PlortEntry? entry, IdentifiableType plort) =>
+        entry?.IdentType != null && entry.IdentType.Pointer == plort.Pointer;
 }
 
 [HarmonyPatch(typeof(MarketUI), nameof(MarketUI.Start))]

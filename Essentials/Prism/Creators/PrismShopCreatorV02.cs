@@ -23,6 +23,12 @@ public record ShopRequest
     public required IdentifiableType Template { get; init; }
 
     /// <summary>
+    /// The item of the same shop it comes right after
+    /// </summary>
+    /// <remarks> Null = after the <see cref="Template"/> </remarks>
+    public IdentifiableType? After { get; init; }
+
+    /// <summary>
     /// The price in newbucks
     /// </summary>
     /// <remarks> Null = the template's price </remarks>

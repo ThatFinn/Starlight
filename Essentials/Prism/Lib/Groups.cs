@@ -578,6 +578,50 @@ public static class Groups
     }
 
     /// <summary>
+    /// Moves a type right after another one, in every group that lists both
+    /// </summary>
+    /// <returns> How many groups it was moved in </returns>
+    public static int MoveAfter(IdentifiableType type, IdentifiableType after)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        ArgumentNullException.ThrowIfNull(after);
+
+        if (type.Pointer == after.Pointer) return 0;
+
+        Order[type.Pointer] = after;
+
+        var moved = 0;
+
+        foreach (var group in AllLoadedGroups())
+            if (group != null && Reorder(group, type)) moved++;
+
+        return moved;
+    }
+
+    /// <summary>
+    /// What a type was moved after
+    /// </summary>
+    private static readonly Dictionary<IntPtr, IdentifiableType> Order = new();
+
+    /// <summary>
+    /// Puts a type back after the one it was moved after
+    /// </summary>
+    internal static bool Reorder(IdentifiableTypeGroup group, IdentifiableType type)
+    {
+        if (!Order.TryGetValue(type.Pointer, out var after) || after == null) return false;
+
+        var moved = MoveNextTo(group._memberTypes, type, after);
+
+        if (group.GetRuntimeObject() is { } runtime && MoveNextTo(runtime._memberTypes, type, after))
+        {
+            Reindex(runtime);
+            moved = true;
+        }
+
+        return moved;
+    }
+
+    /// <summary>
     /// The template each copied type came from
     /// </summary>
     private static readonly Dictionary<IntPtr, IntPtr> Templates = new();
@@ -599,8 +643,11 @@ public static class Groups
     {
         Templates[type.Pointer] = template.Pointer;
 
-        if (!MoveNextTo(runtime._memberTypes, type, template)) return;
+        if (MoveNextTo(runtime._memberTypes, type, template)) Reindex(runtime);
+    }
 
+    private static void Reindex(IdentifiableTypeGroupRuntimeObject runtime)
+    {
         runtime._memberIndices.Clear();
 
         for (var i = 0; i < runtime._memberTypes.Count; i++)
@@ -611,13 +658,18 @@ public static class Groups
 
     private static bool MoveNextTo(Il2CppSystem.Collections.Generic.List<IdentifiableType>? members, IdentifiableType type, IdentifiableType template)
     {
-        if (members == null || !members.Contains(type) || !members.Contains(template)) return false;
+        if (members == null || !members.Contains(type)) return false;
+
+        var ordered = Order.TryGetValue(type.Pointer, out var after) && after != null && members.Contains(after);
+        if (ordered) template = after!;
+
+        if (!members.Contains(template)) return false;
 
         members.Remove(type);
 
         var index = members.IndexOf(template) + 1;
 
-        while (index < members.Count && IsCopyOf(members[index], template))
+        while (!ordered && index < members.Count && IsCopyOf(members[index], template))
             index++;
 
         members.Insert(index, type);

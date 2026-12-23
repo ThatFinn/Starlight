@@ -33,6 +33,12 @@ public record GadgetCategorySpec
     /// </summary>
     /// <remarks> Null to keep the copied tab's icon  </remarks>
     public Sprite? Icon { get; init; }
+
+    /// <summary>
+    /// Name of the tab it comes right after
+    /// </summary>
+    /// <remarks> Null = the last tab </remarks>
+    public string? After { get; init; }
 }
 
 /// <summary>
@@ -148,6 +154,12 @@ public record GadgetRequest
     /// </summary>
     /// <remarks> Overwrites <see cref="Category"/> </remarks>
     public GadgetCategorySpec? NewCategory { get; init; }
+
+    /// <summary>
+    /// The gadget of the same tab it comes right after
+    /// </summary>
+    /// <remarks> Null = after the template, or the end of the tab if the template isn't in it </remarks>
+    public GadgetDefinition? After { get; init; }
 
     /// <summary>
     /// The Slimepedia entry it's blueprint unlocks
@@ -305,6 +317,7 @@ public static class PrismGadgetCreatorV02
 
         Groups.Add(gadget, Groups.Names.AllIdentifiableTypes);
         Groups.CopyGroups(gadget, template);
+        if (request.After != null) Groups.MoveAfter(gadget, request.After);
 
         PrismSync.Register(gadget, request.Components);
 
@@ -462,6 +475,7 @@ public static class PrismGadgetCreatorV02
             if (target != null && !MenuReady)
             {
                 GadgetCategories.AddMember(target, gadget);
+                Groups.Reorder(target, gadget);
                 PendingListings.Add((gadget, string.Empty, target));
                 return target;
             }
@@ -488,6 +502,7 @@ public static class PrismGadgetCreatorV02
             if (other.Pointer != target.Pointer) Groups.Remove(gadget, other);
 
         GadgetCategories.AddMember(target, gadget);
+        Groups.Reorder(target, gadget);
         
         var gadgets = Groups.Find(Groups.Names.GadgetGroupName);
         if (gadgets != null) Groups.AddChild(gadgets, target);
@@ -510,7 +525,7 @@ public static class PrismGadgetCreatorV02
 
         foreach (var (spec, group) in PendingTabs.ToList())
         {
-            if (GadgetCategories.Add(ContentNames.Sanitize(spec.Name), spec.Title, group, spec.Icon) != null)
+            if (GadgetCategories.Add(ContentNames.Sanitize(spec.Name), spec.Title, group, spec.Icon, spec.After) != null)
                 PendingTabs.Remove((spec, group));
         }
 

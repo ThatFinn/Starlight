@@ -45,6 +45,12 @@ public record VacPaletteRequest
     public VacPalette? Template { get; init; }
 
     /// <summary>
+    /// The palette it comes right after
+    /// </summary>
+    /// <remarks> Null = the last palette </remarks>
+    public VacPalette? After { get; init; }
+
+    /// <summary>
     /// Its icon in the Slimepedia and the palette picker
     /// </summary>
     /// <remarks> Null = the template's icon </remarks>
@@ -113,6 +119,8 @@ public static class PrismVacPaletteCreatorV02
     private static readonly Dictionary<string, VacPalette> Created = new(StringComparer.Ordinal);
 
     private static readonly Dictionary<string, string> LegacyGuids = new(StringComparer.Ordinal);
+
+    private static readonly Dictionary<string, VacPalette> After = new(StringComparer.Ordinal);
 
     private static bool IsCreated(VacPalette? palette) =>
         palette != null && Created.Values.Any(created => created.Pointer == palette.Pointer);
@@ -184,6 +192,12 @@ public static class PrismVacPaletteCreatorV02
         palette._materialSlots = BuildSlots(template, request, objectName);
 
         Created[guid] = palette;
+        if (request.After != null)
+        {
+            After[guid] = request.After;
+            PrismLibPedia.SetAfter(entry, request.After.PediaEntry);
+        }
+
         LegacyGuids[guid] = ContentNames.LegacyReferenceId(string.Empty, ContentNames.StableName(request.Name, Kind), Kind).TrimStart('.');
         Register(palette, template.PediaEntry);
 
@@ -332,7 +346,10 @@ public static class PrismVacPaletteCreatorV02
         {
             var list = lookupDirector._configuration?.AllPalettes;
             if (list != null && !list.items.Contains(palette))
-                list.items.Add(palette);
+            {
+                var after = After.TryGetValue(palette.Guid, out var other) && other != null ? list.items.IndexOf(other) : -1;
+                list.items.Insert(after >= 0 ? after + 1 : list.items.Count, palette);
+            }
 
             SaveTables.Register(SaveTables.Translation?._paletteTranslation, palette.ReferenceId, palette);
 
@@ -354,12 +371,7 @@ public static class PrismVacPaletteCreatorV02
     {
         foreach (var category in GetAll<PediaCategory>())
         {
-            if (!category.Contains(templateEntry)) continue;
-
-            if (!category._items.Contains(entry))
-                category._items = category._items.AddToNew(entry);
-
-            category.GetTypedRuntimeCategory()?.AddDynamicItem(entry);
+            if (category.Contains(templateEntry)) PrismLibPedia.Place(category, category.GetTypedRuntimeCategory(), entry);
         }
     }
 }

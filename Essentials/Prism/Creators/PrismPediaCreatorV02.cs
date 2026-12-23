@@ -73,6 +73,12 @@ public sealed class PediaRequest
     public required PediaCategoryKind Category { get; init; }
 
     /// <summary>
+    /// The thing whose page it comes right after
+    /// </summary>
+    /// <remarks> Null = the end of the category, slimes come before the tarr like the game's own </remarks>
+    public IdentifiableType? After { get; init; }
+
+    /// <summary>
     /// The opening description
     /// </summary>
     public required LocalizedString Description { get; init; }
@@ -130,6 +136,12 @@ public sealed record PediaInfo
     public PediaCategoryKind? Category { get; init; }
 
     /// <summary>
+    /// The thing whose page it comes right after
+    /// </summary>
+    /// <remarks> Null = the end of the category, slimes come before the tarr like the game's own </remarks>
+    public IdentifiableType? After { get; init; }
+
+    /// <summary>
     /// The diet and favourite food a slime's facts panel shows
     /// </summary>
     /// <remarks> Null = what the game works out from the diet </remarks>
@@ -156,6 +168,12 @@ public sealed class FixedPediaRequest
     /// The tab the page is filed in
     /// </summary>
     public required PediaCategoryKind Category { get; init; }
+
+    /// <summary>
+    /// The page it comes right after
+    /// </summary>
+    /// <remarks> Null = the end of the category </remarks>
+    public PediaEntry? After { get; init; }
 
     /// <summary>
     /// The title of the entry
@@ -205,6 +223,12 @@ public sealed class RadiantPediaRequest
     /// The slime this is the radiant Slimepedia entry of
     /// </summary>
     public required SlimeDefinition Subject { get; init; }
+
+    /// <summary>
+    /// The slime whose radiant page it comes right after
+    /// </summary>
+    /// <remarks> Null = the end of the category </remarks>
+    public IdentifiableType? After { get; init; }
 
     /// <summary>
     /// The opening description
@@ -374,6 +398,7 @@ public static class PrismPediaCreatorV02
             {
                 Subject            = subject,
                 Category           = info.Category ?? defaultCategory,
+                After              = info.After,
                 Description        = DescriptionOf(info),
                 FactSet            = info.FactSet ?? defaultFactSet,
                 Sections           = SectionsOf(info),
@@ -398,6 +423,7 @@ public static class PrismPediaCreatorV02
         var entry = CreateRadiant(new RadiantPediaRequest
         {
             Subject            = subject,
+            After              = info.After,
             Description        = DescriptionOf(info),
             FactSet            = info.FactSet ?? PediaFactSetKind.Slime,
             Sections           = SectionsOf(info),
@@ -479,6 +505,7 @@ public static class PrismPediaCreatorV02
         Documented.Add(request.Subject.name);
         Entries[request.Subject.name] = entry;
         PediaSaveIds.Register(entry, PediaSaveIds.LegacyIdsOf(request.Subject, templatePrefix));
+        PrismLibPedia.SetAfter(entry, request.After);
 
         Queue(request.Category, entry);
         RebuildCategory(request.Category);
@@ -550,6 +577,7 @@ public static class PrismPediaCreatorV02
         Entries[name] = entry;
         Documented.Add(name);
         PediaSaveIds.Register(entry, PediaSaveIds.Combine(new[] { templatePrefix }, PediaSaveIds.LegacySuffixesOf(stableName, name, "pedia")));
+        PrismLibPedia.SetAfter(entry, request.After);
 
         Queue(request.Category, entry);
         RebuildCategory(request.Category);
@@ -621,6 +649,7 @@ public static class PrismPediaCreatorV02
 
         RadiantEntries.Add(entry);
         PediaSaveIds.Register(entry, PediaSaveIds.RadiantLegacyIdsOf(entry, subject, templatePrefix));
+        PrismLibPedia.SetAfter(entry, request.After);
 
         Queue(PediaCategoryKind.RadiantSlimes, entry);
         RebuildCategory(PediaCategoryKind.RadiantSlimes);

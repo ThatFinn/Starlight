@@ -134,7 +134,12 @@ public static class GadgetCategories
     /// <param name="group"> The group whose members the tab lists. </param>
     /// <param name="icon"> The icon for the category, null leaves the template's icon, </param>
     /// <returns> The category, or null if it could not be added. </returns>
-    public static GadgetCategory Add(string name, LocalizedString title, IdentifiableTypeGroup group, Sprite icon = null)
+    public static GadgetCategory Add(string name, LocalizedString title, IdentifiableTypeGroup group, Sprite icon = null) =>
+        Add(name, title, group, icon, null);
+
+    /// <inheritdoc cref="Add(string,LocalizedString,IdentifiableTypeGroup,Sprite)"/>
+    /// <param name="after"> The name of the tab it comes right after, null makes it the last one. </param>
+    public static GadgetCategory Add(string name, LocalizedString title, IdentifiableTypeGroup group, Sprite icon, string after)
     {
         if (group == null) return null;
 
@@ -163,9 +168,17 @@ public static class GadgetCategories
             
             if (icon != null) category._icon = icon;
 
-            configuration.Categories.Add(category);
+            var afterGroup = string.IsNullOrEmpty(after) ? null : Starlight.Prism.Data.Native.NativeGadgets.CategoryGroup(after);
+            if (afterGroup == null && !string.IsNullOrEmpty(after))
+                LogWarning($"Gadgets: category '{name}' is the last one, there is no category '{after}' to put it after");
 
-            RegisterFabricatorTab(name, title, group, icon);
+            var index = configuration.Categories.Count;
+            for (var i = 0; afterGroup != null && i < configuration.Categories.Count; i++)
+                if (configuration.Categories[i]?._gadgetSubGroup is { } listed && listed.Pointer == afterGroup.Pointer) index = i + 1;
+
+            configuration.Categories.Insert(index, category);
+
+            RegisterFabricatorTab(name, title, group, icon, afterGroup);
             return category;
         }
         catch (Exception exception)
@@ -282,15 +295,15 @@ public static class GadgetCategories
         return null;
     }
 
-    private sealed record Tab(string Name, LocalizedString Title, IdentifiableTypeGroup Group, Sprite Icon);
+    private sealed record Tab(string Name, LocalizedString Title, IdentifiableTypeGroup Group, Sprite Icon, IdentifiableTypeGroup After);
 
     private static readonly List<Tab> FabricatorTabs = new();
 
-    internal static void RegisterFabricatorTab(string name, LocalizedString title, IdentifiableTypeGroup group, Sprite icon)
+    internal static void RegisterFabricatorTab(string name, LocalizedString title, IdentifiableTypeGroup group, Sprite icon, IdentifiableTypeGroup after = null)
     {
         if (group == null) return;
 
-        FabricatorTabs.Add(new Tab(name, title, group, icon));
+        FabricatorTabs.Add(new Tab(name, title, group, icon, after));
         MirrorToFabricator();
     }
     
@@ -311,7 +324,7 @@ public static class GadgetCategories
 
                 foreach (var tab in FabricatorTabs)
                 {
-                    if (FabricatorLists(configuration, tab.Group)) continue;
+                    if (FabricatorIndex(configuration, tab.Group) >= 0) continue;
 
                     var category = Object.Instantiate(template);
                     category.hideFlags |= HideFlags.HideAndDontSave;
@@ -321,7 +334,8 @@ public static class GadgetCategories
                     if (tab.Title != null) category._title = tab.Title;
                     if (tab.Icon != null) category._icon = tab.Icon;
 
-                    configuration.Categories.Add(category);
+                    var after = tab.After == null ? -1 : FabricatorIndex(configuration, tab.After);
+                    configuration.Categories.Insert(after >= 0 ? after + 1 : configuration.Categories.Count, category);
                     added++;
                 }
             }
@@ -334,15 +348,15 @@ public static class GadgetCategories
         return added;
     }
 
-    private static bool FabricatorLists(FabricateMenuConfiguration configuration, IdentifiableTypeGroup group)
+    private static int FabricatorIndex(FabricateMenuConfiguration configuration, IdentifiableTypeGroup group)
     {
         for (var i = 0; i < configuration.Categories.Count; i++)
         {
             var listed = configuration.Categories[i]?.TryCast<GadgetFabricateCategory>();
-            if (listed != null && listed._gadgetSubGroup != null && listed._gadgetSubGroup.Pointer == group.Pointer) return true;
+            if (listed != null && listed._gadgetSubGroup != null && listed._gadgetSubGroup.Pointer == group.Pointer) return i;
         }
 
-        return false;
+        return -1;
     }
 
     private static GadgetFabricateCategory FindFabricatorTemplate(FabricateMenuConfiguration configuration)

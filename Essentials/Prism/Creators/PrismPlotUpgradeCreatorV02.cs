@@ -51,6 +51,12 @@ public record PlotUpgradeRequest
     public LandPlot.Upgrade? Template { get; init; }
 
     /// <summary>
+    /// The upgrade of the same plot it comes right after in the menu
+    /// </summary>
+    /// <remarks> Null = the end of the menu; multiple = the last created one comes first </remarks>
+    public LandPlot.Upgrade? After { get; init; }
+
+    /// <summary>
     /// The description in the menu
     /// </summary>
     /// <remarks> Null = the template's description </remarks>
@@ -115,6 +121,11 @@ public record PlotUpgradeEdit
     /// </summary>
     /// <remarks> Other plots that have the same upgrade keep theirs </remarks>
     public LandPlot.Id Plot { get; init; } = LandPlot.Id.CORRAL;
+
+    /// <summary>
+    /// The upgrade of the same plot it is moved right after in the menu
+    /// </summary>
+    public LandPlot.Upgrade? After { get; init; }
 
     /// <summary>
     /// The new display name
@@ -243,6 +254,7 @@ public static class PrismPlotUpgradeCreatorV02
         }
 
         PrismLibPlots.RegisterCreated(upgrade, referenceId);
+        Move(request.Plot, upgrade, request.After, request.Name);
         PrismLibPlots.Change(item, request.DisplayName, request.Description, request.Icon, request.Cost, request.Pedia, request.ArtShift);
         PrismLibPlots.SetRules(item, request.Requires, null);
         PrismLibPlots.AddEffect(request.Plot, upgrade, item.Pointer, request.Components, request.Actions);
@@ -271,11 +283,18 @@ public static class PrismPlotUpgradeCreatorV02
             return false;
         }
 
+        Move(edit.Plot, edit.Upgrade, edit.After, edit.Upgrade.ToString());
         PrismLibPlots.Change(item, edit.DisplayName, edit.Description, edit.Icon, edit.Cost, edit.Pedia, edit.ArtShift);
         PrismLibPlots.SetRules(item, edit.Requires, edit.Hidden);
         PrismLibPlots.AddEffect(edit.Plot, edit.Upgrade, item.Pointer, edit.Components, edit.Actions);
 
         return true;
+    }
+
+    private static void Move(LandPlot.Id plot, LandPlot.Upgrade upgrade, LandPlot.Upgrade? after, string name)
+    {
+        if (after.HasValue && !PrismLibPlots.MoveAfter(plot, upgrade, after.Value))
+            LogWarning($"Prism: Can't move plot upgrade '{name}' after {after.Value}: {plot} doesn't have it");
     }
 
     /// <summary>

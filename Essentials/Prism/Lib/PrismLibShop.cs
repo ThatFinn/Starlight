@@ -116,6 +116,12 @@ internal static class PrismLibShop
 
             var index = table.FindLastIndex(row => IsTemplate(soldOf(row), entry) || IsAddedNextTo(soldOf(row), entry));
 
+            if (entry.Request.After != null)
+            {
+                var after = table.FindIndex(row => soldOf(row).Item?._identifiableReferenceId == entry.Request.After.ReferenceId);
+                if (after >= 0) index = after;
+            }
+
             table.Insert(index + 1, create(table[templateIndex], entry));
             added = true;
         }
