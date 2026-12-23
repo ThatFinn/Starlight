@@ -79,6 +79,11 @@ internal static class PrismSync
     }
 
     /// <summary>
+    /// Whether an action said where it runs
+    /// </summary>
+    internal static bool Handles(Delegate action, IntPtr about) => Rules.ContainsKey((about, action, false));
+
+    /// <summary>
     /// Runs an action where it should run
     /// </summary>
     internal static void Raise<TEvent>(Action<TEvent> action, TEvent happened, IntPtr about, bool radiant = false) where TEvent : IActionEvent

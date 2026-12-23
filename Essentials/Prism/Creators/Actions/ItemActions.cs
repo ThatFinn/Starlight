@@ -8,7 +8,7 @@ namespace Starlight.Prism.Creators.Actions;
 /// <param name="Item"> The item's object. </param>
 /// <param name="Type"> Which item it is. </param>
 /// <param name="IsNew"> True for one that was just spawned. False for one restored from its saved state, such as when a save loads. </param>
-public sealed record ItemSpawn(GameObject Item, IdentifiableType Type, bool IsNew) : ISpawnEvent
+public sealed record ItemSpawn(GameObject Item, IdentifiableType Type, bool IsNew) : ActionEvent, ISpawnEvent
 {
     GameObject IActionEvent.Subject => Item;
 
@@ -18,7 +18,7 @@ public sealed record ItemSpawn(GameObject Item, IdentifiableType Type, bool IsNe
 /// <summary> An item that has been vacuumed into the player's ammo. </summary>
 /// <param name="Item"> The item's object. (Still intact, since it is removed afterward) </param>
 /// <param name="Type"> Which item it is. </param>
-public sealed record ItemVacIn(GameObject Item, IdentifiableType Type) : IGoneEvent
+public sealed record ItemVacIn(GameObject Item, IdentifiableType Type) : ActionEvent, IGoneEvent
 {
     GameObject IActionEvent.Subject => Item;
 }
@@ -27,7 +27,7 @@ public sealed record ItemVacIn(GameObject Item, IdentifiableType Type) : IGoneEv
 /// <param name="Item"> The item's object. </param>
 /// <param name="Type"> Which item it is. </param>
 /// <param name="Source"> What shot it: the vacpack, a cannon, etc. </param>
-public sealed record ItemShootOut(GameObject Item, IdentifiableType Type, Vacuumable.LaunchSource Source) : IActionEvent
+public sealed record ItemShootOut(GameObject Item, IdentifiableType Type, Vacuumable.LaunchSource Source) : ActionEvent, IActionEvent
 {
     GameObject IActionEvent.Subject => Item;
 }
@@ -36,7 +36,7 @@ public sealed record ItemShootOut(GameObject Item, IdentifiableType Type, Vacuum
 /// <param name="Type"> Which item was sold. </param>
 /// <param name="Count"> How many were sold in this sale. </param>
 /// <param name="Price"> What the sale was paid. </param>
-public sealed record ItemSell(IdentifiableType Type, int Count, int Price) : IActionEvent
+public sealed record ItemSell(IdentifiableType Type, int Count, int Price) : ActionEvent, IActionEvent
 {
     GameObject IActionEvent.Subject => null;
 }
@@ -47,7 +47,7 @@ public sealed record ItemSell(IdentifiableType Type, int Count, int Price) : IAc
 /// <param name="EaterDefinition"> Which slime ate it, or null if it couldn't be told. </param>
 /// <param name="IsFavourite"> Whether it is one of that slime's favourite foods. </param>
 /// <param name="WasLaunched"> Whether it was shot at the slime rather than found. </param>
-public sealed record ItemEaten(IdentifiableType Type, GameObject Eater, SlimeDefinition? EaterDefinition, bool IsFavourite, bool WasLaunched) : IActionEvent
+public sealed record ItemEaten(IdentifiableType Type, GameObject Eater, SlimeDefinition? EaterDefinition, bool IsFavourite, bool WasLaunched) : ActionEvent, IActionEvent
 {
     GameObject IActionEvent.Subject => Eater;
 }
@@ -57,7 +57,7 @@ public sealed record ItemEaten(IdentifiableType Type, GameObject Eater, SlimeDef
 /// <param name="Type"> Which item it is. </param>
 /// <param name="Reason"> The reason label for the destruction. </param>
 /// <param name="Delay"> How many seconds until it actually gets removed. Zero = instantly. </param>
-public sealed record ItemRemove(GameObject Item, IdentifiableType Type, string Reason, float Delay) : IRemoveEvent
+public sealed record ItemRemove(GameObject Item, IdentifiableType Type, string Reason, float Delay) : ActionEvent, IRemoveEvent
 {
     GameObject IActionEvent.Subject => Item;
 }

@@ -223,14 +223,43 @@ internal static class SlimeEvents
         var radiant = slime.GetComponent<SlimeRadiant>();
         var isRadiant = radiant != null && radiant.IsRadiant;
 
-        if (Registered.TryGetValue(definition.Pointer, out var actions) && pick(actions) is { } action)
-            PrismSync.Raise(action, make(definition, isRadiant), definition.Pointer);
+        foreach (var (owner, action) in ActionsOf(definition, pick))
+            PrismSync.Raise(action, make(definition, isRadiant), owner);
 
         if (!includeRadiant || !isRadiant) return;
         if (!TryGetRadiant(radiant!, out var radiantBase, out var radiantActions)) return;
 
         if (pick(radiantActions) is { } radiantAction)
             PrismSync.Raise(radiantAction, make(radiantBase, true), radiantBase.Pointer, radiant: true);
+    }
+
+    /// <summary>
+    /// The actions a slime has for an event, a largo also has the ones of its halves
+    /// </summary>
+    /// <remarks> An action given to more than one of them is only listed once </remarks>
+    private static List<(IntPtr Owner, Action<TEvent> Action)> ActionsOf<TEvent>(
+        SlimeDefinition definition,
+        Func<SlimeActions, Action<TEvent>?> pick) where TEvent : IActionEvent
+    {
+        var found = new List<(IntPtr Owner, Action<TEvent> Action)>();
+        if (Registered.Count == 0) return found;
+
+        Add(definition);
+
+        if (!definition.IsLargo || definition.BaseSlimes == null) return found;
+
+        foreach (var half in definition.BaseSlimes)
+            if (half != null) Add(half);
+
+        return found;
+
+        void Add(SlimeDefinition owner)
+        {
+            if (!Registered.TryGetValue(owner.Pointer, out var actions) || pick(actions) is not { } action) return;
+            if (found.Exists(known => known.Action == action)) return;
+
+            found.Add((owner.Pointer, action));
+        }
     }
 
     /// <summary>

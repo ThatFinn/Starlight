@@ -25,6 +25,12 @@ public abstract class StarlightActionBase
         this.types = types;
     }
 
+    /// <summary>
+    /// Whether a multiplayer session is running, hosted or joined
+    /// </summary>
+    /// <remarks> False in singleplayer and without Ranching Together, same as <see cref="Multiplayer.IsActive"/> </remarks>
+    public static bool IsMultiplayer => Multiplayer.IsActive;
+
     private protected abstract MethodInfo Handler { get; }
 
     private protected abstract void Execute(object[] arguments);

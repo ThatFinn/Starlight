@@ -64,7 +64,7 @@ public static class MultiplayerExample
                 CustomEatAction = [MultiplayerSync] (ate) => ate.Slime.GetComponent<PartyMood>().Cheer(),
 
                 // Stays where it happened, the plorts it spawns are shared anyway
-                CustomProduceAction = produced => Log($"{produced.Count} plorts")
+                CustomProduceAction = produced => Log(produced.IsMultiplayer ? $"{produced.Count} plorts for everyone" : $"{produced.Count} plorts")
             }
         });
     }

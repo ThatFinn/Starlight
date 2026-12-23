@@ -6,7 +6,7 @@ namespace Starlight.Prism.Creators.Actions;
 /// <summary> A toy the vacpack has taken hold of </summary>
 /// <param name="Toy"> The toy's object </param>
 /// <param name="Type"> Which toy it is </param>
-public sealed record ToyHold(GameObject Toy, ToyDefinition Type) : IActionEvent
+public sealed record ToyHold(GameObject Toy, ToyDefinition Type) : ActionEvent, IActionEvent
 {
     GameObject IActionEvent.Subject => Toy;
 }

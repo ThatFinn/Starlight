@@ -10,7 +10,7 @@ namespace Starlight.Prism.Creators.Actions;
 /// <param name="Definition"> Which slime it is; For a radiant action, the slime that is radiant: for a largo, the half that is </param>
 /// <param name="IsNew"> True for a slime that was just spawned or just became radiant. False for one restored from its saved state, such as when a save loads </param>
 /// <param name="IsRadiant"> Whether it is radiant </param>
-public sealed record SlimeSpawn(GameObject Slime, SlimeDefinition Definition, bool IsNew, bool IsRadiant) : ISpawnEvent
+public sealed record SlimeSpawn(GameObject Slime, SlimeDefinition Definition, bool IsNew, bool IsRadiant) : ActionEvent, ISpawnEvent
 {
     GameObject IActionEvent.Subject => Slime;
 
@@ -30,7 +30,7 @@ public sealed record SlimeDeath(
     Vector3 Position,
     bool IsRadiant,
     DamageSourceDefinition? Source,
-    GameObject? SourceObject) : IGoneEvent
+    GameObject? SourceObject) : ActionEvent, IGoneEvent
 {
     GameObject IActionEvent.Subject => Slime;
 }
@@ -39,7 +39,7 @@ public sealed record SlimeDeath(
 /// <param name="Slime"> The slime's object (removed afterwards) </param>
 /// <param name="Definition"> Which slime it is; For a radiant action, the slime that is radiant: for a largo, the half that is </param>
 /// <param name="IsRadiant"> Whether it was radiant </param>
-public sealed record SlimeVacIn(GameObject Slime, SlimeDefinition Definition, bool IsRadiant) : IGoneEvent
+public sealed record SlimeVacIn(GameObject Slime, SlimeDefinition Definition, bool IsRadiant) : ActionEvent, IGoneEvent
 {
     GameObject IActionEvent.Subject => Slime;
 }
@@ -49,7 +49,7 @@ public sealed record SlimeVacIn(GameObject Slime, SlimeDefinition Definition, bo
 /// <param name="Definition"> Which slime it is; For a radiant action, the slime that is radiant: for a largo, the half that is </param>
 /// <param name="IsRadiant"> Whether it is radiant </param>
 /// <param name="Source"> What shot it: the player's vacpack, a cannon, etc </param>
-public sealed record SlimeShootOut(GameObject Slime, SlimeDefinition Definition, bool IsRadiant, Vacuumable.LaunchSource Source) : IActionEvent
+public sealed record SlimeShootOut(GameObject Slime, SlimeDefinition Definition, bool IsRadiant, Vacuumable.LaunchSource Source) : ActionEvent, IActionEvent
 {
     GameObject IActionEvent.Subject => Slime;
 }
@@ -58,7 +58,7 @@ public sealed record SlimeShootOut(GameObject Slime, SlimeDefinition Definition,
 /// <param name="Slime"> The slime's object </param>
 /// <param name="Definition"> Which slime it is; For a radiant action, the slime that is radiant: for a largo, the half that is </param>
 /// <param name="IsRadiant"> Whether it is radiant </param>
-public sealed record SlimeHold(GameObject Slime, SlimeDefinition Definition, bool IsRadiant) : IActionEvent
+public sealed record SlimeHold(GameObject Slime, SlimeDefinition Definition, bool IsRadiant) : ActionEvent, IActionEvent
 {
     GameObject IActionEvent.Subject => Slime;
 }
@@ -76,7 +76,7 @@ public sealed record SlimeAte(
     IdentifiableType Eaten,
     bool IsFavourite,
     bool WasLaunched,
-    bool IsRadiant) : IActionEvent
+    bool IsRadiant) : ActionEvent, IActionEvent
 {
     GameObject IActionEvent.Subject => Slime;
 }
@@ -87,7 +87,7 @@ public sealed record SlimeAte(
 /// <param name="Produced"> What it produced, or null if it couldn't be told </param>
 /// <param name="Count"> How many it produced </param>
 /// <param name="IsRadiant"> Whether the slime is radiant </param>
-public sealed record SlimeProduce(GameObject Slime, SlimeDefinition Definition, IdentifiableType? Produced, int Count, bool IsRadiant) : IActionEvent
+public sealed record SlimeProduce(GameObject Slime, SlimeDefinition Definition, IdentifiableType? Produced, int Count, bool IsRadiant) : ActionEvent, IActionEvent
 {
     GameObject IActionEvent.Subject => Slime;
 }
@@ -107,7 +107,7 @@ public sealed record SlimeDamage(
     int HealthLeft,
     bool IsRadiant,
     DamageSourceDefinition? Source,
-    GameObject? SourceObject) : IActionEvent
+    GameObject? SourceObject) : ActionEvent, IActionEvent
 {
     GameObject IActionEvent.Subject => Slime;
 }
@@ -118,7 +118,7 @@ public sealed record SlimeDamage(
 /// <param name="IsRadiant"> Whether the slime is radiant </param>
 /// <param name="Reason"> The reason why (where in its code the removal was asked for) </param>
 /// <param name="Delay"> How many seconds until it is actually removed </param>
-public sealed record SlimeRemove(GameObject Slime, SlimeDefinition Definition, bool IsRadiant, string Reason, float Delay) : IRemoveEvent
+public sealed record SlimeRemove(GameObject Slime, SlimeDefinition Definition, bool IsRadiant, string Reason, float Delay) : ActionEvent, IRemoveEvent
 {
     GameObject IActionEvent.Subject => Slime;
 }
@@ -130,6 +130,7 @@ public sealed record SlimeRemove(GameObject Slime, SlimeDefinition Definition, b
 /// Give them to a slime with <c>SlimeRequest.Actions</c>,
 /// to its radiant form with <c>RadiantRequest.Actions</c>,
 /// or to a largo as an argument of <see cref="PrismLargoCreatorV02.Create"/>.
+/// The largos of a slime run its actions too, on top of their own; the event's <c>Definition</c> is the largo then.
 /// </remarks>
 /// <example>
 /// <code>

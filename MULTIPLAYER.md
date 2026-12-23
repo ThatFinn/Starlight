@@ -98,7 +98,19 @@ Shockwave.Run(transform.position, 5f);
 ```
 
 Values and actions have to be in a `static` field, that is how the machines know which one is meant.
-s
+
+`StarlightAction.IsMultiplayer` says whether a session is running right now, hosted or joined.
+Everything Prism tells an action about has it too:
+
+```csharp
+CustomEatAction = ate =>
+{
+    if (ate.IsMultiplayer) Announce(ate.Slime);
+}
+```
+
+It is false in singleplayer and without Ranching Together, and the same as `Multiplayer.IsActive`.
+
 ## 5. Prism
 
 Put the attributes on the action:
@@ -122,6 +134,8 @@ Without any of that, an action runs wherever the game has it happen:
 | Eat, produce, damage, death, hold, vac in, shoot out, sell | Where it happened. **What it spawns or pays is shared, so this is often all you need** |
 | Spawn                                                      | On every machine, each with its own copy. `IsNew` is only true where it was spawned    |
 | Remove                                                     | On every machine, as each one removes its own copy                                     |
+| Plot upgrade applied                                       | On every machine, also for whoever joins later. Needs no attribute and ignores them    |
+| Plot upgrade bought                                        | Only for the player who bought it                                                      |
 
 With `[MultiplayerSync]` each of them runs exactly once on every machine, and `IsNew` is true for everyone.
 With `[MultiplayerSkip]` it only runs where it really happened.

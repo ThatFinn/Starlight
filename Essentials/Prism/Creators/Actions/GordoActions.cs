@@ -9,7 +9,7 @@ namespace Starlight.Prism.Creators.Actions;
 /// <param name="Slime"> The slime it is a giant of </param>
 /// <param name="Food"> What it was fed </param>
 /// <param name="IsFavourite"> Whether that is one of the slime's favourite foods </param>
-public sealed record GordoFeed(GameObject Gordo, IdentifiableType Type, SlimeDefinition Slime, IdentifiableType? Food, bool IsFavourite) : IActionEvent
+public sealed record GordoFeed(GameObject Gordo, IdentifiableType Type, SlimeDefinition Slime, IdentifiableType? Food, bool IsFavourite) : ActionEvent, IActionEvent
 {
     GameObject IActionEvent.Subject => Gordo;
 }
@@ -19,7 +19,7 @@ public sealed record GordoFeed(GameObject Gordo, IdentifiableType Type, SlimeDef
 /// <param name="Type"> Which gordo slime it is </param>
 /// <param name="Slime"> The slime it is a giant of </param>
 /// <param name="Position"> Where it burst </param>
-public sealed record GordoBurst(GameObject Gordo, IdentifiableType Type, SlimeDefinition Slime, Vector3 Position) : IGoneEvent
+public sealed record GordoBurst(GameObject Gordo, IdentifiableType Type, SlimeDefinition Slime, Vector3 Position) : ActionEvent, IGoneEvent
 {
     GameObject IActionEvent.Subject => Gordo;
 }
