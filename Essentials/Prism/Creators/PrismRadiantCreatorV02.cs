@@ -85,6 +85,7 @@ public sealed record RadiantRequest
     /// <summary>
     /// Component changes of the radiant form of this slime
     /// </summary>
+    /// <remarks> Give one a <c>ComponentSync</c> to have it work in multiplayer </remarks>
     public IReadOnlyList<ComponentEdit> Components { get; init; } = Array.Empty<ComponentEdit>();
 
     /// <summary>

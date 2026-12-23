@@ -76,6 +76,7 @@ public record ItemRequest
     /// <summary>
     /// Component changes applied to the item's prefab
     /// </summary>
+    /// <remarks> Give one a <c>ComponentSync</c> to have it work in multiplayer </remarks>
     public IReadOnlyList<ComponentEdit> Components { get; init; } = Array.Empty<ComponentEdit>();
 
     /// <summary>

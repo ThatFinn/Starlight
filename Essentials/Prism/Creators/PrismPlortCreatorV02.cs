@@ -66,6 +66,7 @@ public sealed record PlortRequest
     /// <summary>
     /// Extra component changes applied to the plort's prefab
     /// </summary>
+    /// <remarks> Give one a <c>ComponentSync</c> to have it work in multiplayer </remarks>
     public IReadOnlyList<ComponentEdit> Components { get; init; } = Array.Empty<ComponentEdit>();
 
     /// <summary>
