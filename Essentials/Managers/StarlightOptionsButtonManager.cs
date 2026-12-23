@@ -130,8 +130,8 @@ public static class StarlightOptionsButtonManager
                 if (categoryObj.name == "BindingsKbm" && category.Key != NativeOptionsUICategory.BindingsKeyboardMouse) continue;
                 if (categoryObj.name == "BindingsGamepad" && category.Key != NativeOptionsUICategory.BindingsController) continue;
                 if (categoryObj.name == "Audio" && category.Key != NativeOptionsUICategory.Audio) continue;
-                if (categoryObj.name == "GameplayIn_MainMenu" && category.Key != NativeOptionsUICategory.Gameplay) continue;
-                if (categoryObj.name == "GameplayIn_InGame" && category.Key != NativeOptionsUICategory.Gameplay) continue;
+                if (categoryObj.name == "Gameplay_MainMenu" && category.Key != NativeOptionsUICategory.Gameplay) continue;
+                if (categoryObj.name == "Gameplay_InGame" && category.Key != NativeOptionsUICategory.Gameplay) continue;
                 
                 foreach (var button in category.Value)
                 {
