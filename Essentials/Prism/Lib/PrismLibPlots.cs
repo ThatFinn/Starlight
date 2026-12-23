@@ -301,19 +301,12 @@ internal static class PrismLibPlots
         if (cost != null) item._purchaseCost = BuildCost(cost);
         if (pedia != null) item._pediaEntry = pedia;
 
-        var unavailable = icon;
-
-        if (icon == null && shift != null)
-        {
-            icon        = item._icon.Recolor(shift);
-            unavailable = item._unavailableIcon.Recolor(shift) ?? icon;
-        }
+        if (icon == null && shift != null) icon = item._icon.Recolor(shift);
 
         if (icon == null) return;
 
         SpriteEUtil.Hold(icon);
         item._icon             = icon;
-        item._unavailableIcon  = unavailable;
         item._fullArtReference = new AssetReferenceT<Sprite>(string.Empty);
     }
 
