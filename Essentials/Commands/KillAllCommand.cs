@@ -1,4 +1,5 @@
 ﻿using Il2CppMonomiPark.SlimeRancher.Drone;
+using Il2CppMonomiPark.SlimeRancher.Slime;
 
 namespace Starlight.Commands;
 
@@ -34,6 +35,7 @@ internal class KillAllCommand : StarlightCommand
                     }
                 }
             DeSpawnGhostDrones(null);
+            KillGrowths(null);
             SendMessage(Tr("cmd.killall.success"));
             return true;
         }
@@ -51,8 +53,19 @@ internal class KillAllCommand : StarlightCommand
                     sceneContext.GameModel.identifiables.Remove(id);
                 }
         DeSpawnGhostDrones(type);
+        KillGrowths(type);
         SendMessage(Tr("cmd.killall.successspecific",type.GetName()));
         return true;
+    }
+
+    private static void KillGrowths(IdentifiableType type)
+    {
+        foreach (var growth in Resources.FindObjectsOfTypeAll<TarrGrowthController>())
+        {
+            if (!growth) continue;
+            if (type && growth.GetComponent<GrowthIdentifiable>()?.identType != type) continue;
+            try { KillCommand.KillGrowth(growth); } catch (Exception e) { LogError(e); }
+        }
     }
 
     private static void DeSpawnGhostDrones(IdentifiableType type)
