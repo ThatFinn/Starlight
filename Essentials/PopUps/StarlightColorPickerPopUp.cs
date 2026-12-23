@@ -114,9 +114,14 @@ public sealed class StarlightColorPickerPopUp : StarlightPopUp
                 Name = "ColorPreview", Size = new Vector2(170, 70), Position = new Vector2(60, 215),
                 Color = UIColor.None, CustomColor = started, CornerRadius = 16
             },
+            new TextUIBlueprintV01
+            {
+                Name = "ColorHexSign", TextContent = "#", DisableAutoTranslation = true, Size = new Vector2(40, 70), Position = new Vector2(175, 215),
+                Alignment = TextAlignmentOptions.Center, FontSize = 32, Color = UIColor.TextGeneral
+            },
             new InputUIBlueprintV01
             {
-                Name = "ColorHex", Size = new Vector2(300, 70), Position = new Vector2(315, 215),
+                Name = "ColorHex", Size = new Vector2(265, 70), Position = new Vector2(332.5f, 215),
                 CornerRadius = 16, FontSize = 32, DefaultValue = started.ToHex(), PlaceHolderContent = "FFFFFF",
                 DisablePlaceHolderAutoTranslation = true, OnValueChanged = HexTyped
             }
