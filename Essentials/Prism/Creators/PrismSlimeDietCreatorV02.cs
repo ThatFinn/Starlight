@@ -144,17 +144,114 @@ public static class PrismSlimeDietCreatorV02
         if (entry.Produces != null && !diet.ProduceIdents.AsEnumerable().Contains(entry.Produces))
             diet.ProduceIdents = diet.ProduceIdents.AddToNew(entry.Produces);
 
-        Remember(definition, entry);
+        ApplyEntry(definition, definition, Remember(definition, entry));
+    }
 
-        var existing = FindEntryFor(diet.EatMap, entry.Food);
-        if (existing == null)
+    /// <summary>
+    /// Puts an entry into the eat map of a slime, or of a largo of it
+    /// </summary>
+    private static void ApplyEntry(SlimeDefinition eater, SlimeDefinition owner, DietEntry entry)
+    {
+        var diet     = eater.Diet;
+        var isOwner  = eater.Pointer == owner.Pointer;
+        var existing = EntriesFor(diet.EatMap, entry.Food);
+
+        if (existing.Count == 0)
         {
-            diet.EatMap.Add(BuildEatMapEntry(entry, diet));
+            if (isOwner) diet.EatMap.Add(BuildEatMapEntry(entry, diet));
             return;
         }
-        
-        Merge(existing, entry, diet);
+
+        var transforms = existing.All(eaten => eaten.BecomesIdent != null);
+
+        if (transforms && !isOwner) return;
+
+        if (entry.Produces == null || entry.Becomes != null || transforms)
+        {
+            Merge(existing[0], entry, diet);
+            return;
+        }
+
+        var produced = SetProduced(eater, owner, existing, new[] { entry.Produces }, _ => BuildEatMapEntry(entry, diet));
+        if (!entry.IsFavourite) return;
+
+        foreach (var made in produced)
+        {
+            made.IsFavorite              = true;
+            made.FavoriteProductionCount = entry.FavouriteProductionCount > 0
+                ? entry.FavouriteProductionCount
+                : diet.FavoriteProductionCount;
+        }
     }
+
+    /// <summary>
+    /// Makes a food produce exactly the given things, instead of everything the slime can produce
+    /// </summary>
+    /// <remarks> A largo keeps what its other half makes of the food, and a food that only transforms the slime stays as it is </remarks>
+    /// <param name="existing"> The entries of the food, changed in place </param>
+    /// <returns> The entries that produce the given things </returns>
+    private static List<SlimeDiet.EatMapEntry> SetProduced(
+        SlimeDefinition eater,
+        SlimeDefinition owner,
+        List<SlimeDiet.EatMapEntry> existing,
+        IReadOnlyList<IdentifiableType> produces,
+        Func<IdentifiableType?, SlimeDiet.EatMapEntry> build)
+    {
+        if (existing.All(entry => entry.BecomesIdent != null)) return new List<SlimeDiet.EatMapEntry>();
+
+        var isOwner = eater.Pointer == owner.Pointer;
+        var wanted  = produces.Select(type => type.Pointer).DefaultIfEmpty(IntPtr.Zero).ToList();
+
+        var ofOwner = owner.Diet.ProduceIdents.AsEnumerable()
+            .Where(type => type != null)
+            .Select(type => type.Pointer)
+            .Concat(wanted)
+            .ToHashSet();
+
+        var replaced = existing
+            .Where(entry => entry.BecomesIdent == null && (isOwner || ofOwner.Contains(ProducedBy(entry))))
+            .ToList();
+
+        if (replaced.Select(ProducedBy).SequenceEqual(wanted)) return replaced;
+
+        var eatMap    = eater.Diet.EatMap;
+        var index     = eatMap.IndexOf(existing[0]);
+        var original  = replaced.FirstOrDefault();
+        var favourite = replaced.FirstOrDefault(entry => entry.IsFavorite);
+
+        foreach (var entry in replaced)
+        {
+            eatMap.Remove(entry);
+            existing.Remove(entry);
+        }
+
+        var added = produces.Count == 0
+            ? new List<SlimeDiet.EatMapEntry> { build(null) }
+            : produces.Select(build).ToList();
+
+        for (var i = 0; i < added.Count; i++)
+        {
+            if (original != null)
+            {
+                added[i].Driver     = original.Driver;
+                added[i].ExtraDrive = original.ExtraDrive;
+                added[i].MinDrive   = original.MinDrive;
+            }
+
+            if (favourite != null && !added[i].IsFavorite)
+            {
+                added[i].IsFavorite              = true;
+                added[i].FavoriteProductionCount = favourite.FavoriteProductionCount;
+            }
+
+            eatMap.Insert(index + i, added[i]);
+            existing.Insert(i, added[i]);
+        }
+
+        return added;
+    }
+
+    private static IntPtr ProducedBy(SlimeDiet.EatMapEntry entry) => entry.ProducesIdent == null ? IntPtr.Zero : entry.ProducesIdent.Pointer;
 
     private static void Merge(SlimeDiet.EatMapEntry existing, DietEntry entry, SlimeDiet diet)
     {
@@ -221,15 +318,30 @@ public static class PrismSlimeDietCreatorV02
 
     private static void ReapplyEntries(SlimeDefinition definition)
     {
-        if (!CustomEntries.TryGetValue(definition.ReferenceId, out var entries)) return;
+        if (CustomEntries.Count == 0 || definition.Diet?.EatMap == null) return;
 
-        var diet = definition.Diet;
-        if (diet?.EatMap == null) return;
+        foreach (var (owner, entry) in CustomEntriesFor(definition))
+            ApplyEntry(definition, owner, entry);
+    }
 
-        foreach (var entry in entries)
+    /// <summary>
+    /// The entries a slime eats by, a largo also has the ones of its halves
+    /// </summary>
+    private static IEnumerable<(SlimeDefinition Owner, DietEntry Entry)> CustomEntriesFor(SlimeDefinition eater)
+    {
+        if (CustomEntries.TryGetValue(eater.ReferenceId, out var own))
+            foreach (var entry in own)
+                yield return (eater, entry);
+
+        if (!eater.IsLargo || eater.BaseSlimes == null) yield break;
+
+        foreach (var half in eater.BaseSlimes)
         {
-            if (ContainsEntryFor(diet.EatMap, entry.Food)) continue;
-            diet.EatMap.Add(BuildEatMapEntry(entry, diet));
+            if (half?.Diet == null || !CustomEntries.TryGetValue(half.ReferenceId, out var inherited)) continue;
+
+            foreach (var entry in inherited)
+                if (entry.Produces != null && entry.Becomes == null)
+                    yield return (half, entry);
         }
     }
 
@@ -237,27 +349,26 @@ public static class PrismSlimeDietCreatorV02
     /// Whether the eat map already has an entry for this food
     /// </summary>
     private static bool ContainsEntryFor(CppList.List<SlimeDiet.EatMapEntry> eatMap, IdentifiableType food) =>
-        FindEntryFor(eatMap, food) != null;
+        EntriesFor(eatMap, food).Count > 0;
 
     /// <summary>
-    /// The eat map's entry for this food, or null if it has none
+    /// The eat map's entries for this food
     /// </summary>
-    private static SlimeDiet.EatMapEntry? FindEntryFor(
-        CppList.List<SlimeDiet.EatMapEntry> eatMap,
-        IdentifiableType food)
+    private static List<SlimeDiet.EatMapEntry> EntriesFor(CppList.List<SlimeDiet.EatMapEntry> eatMap, IdentifiableType food)
     {
+        var entries = new List<SlimeDiet.EatMapEntry>();
+
         foreach (var existing in eatMap)
-        {
-            if (existing?.EatsIdent == null) continue;
-            if (existing.EatsIdent.Pointer == food.Pointer) return existing;
-        }
-        return null;
+            if (existing?.EatsIdent != null && existing.EatsIdent.Pointer == food.Pointer) entries.Add(existing);
+
+        return entries;
     }
 
     /// <summary>
     /// Records an entry
     /// </summary>
-    private static void Remember(SlimeDefinition definition, DietEntry entry)
+    /// <returns> The entry together with what was recorded for the food before </returns>
+    private static DietEntry Remember(SlimeDefinition definition, DietEntry entry)
     {
         if (!CustomEntries.TryGetValue(definition.ReferenceId, out var entries))
         {
@@ -269,11 +380,11 @@ public static class PrismSlimeDietCreatorV02
         if (index < 0)
         {
             entries.Add(entry);
-            return;
+            return entry;
         }
 
         var existing = entries[index];
-        entries[index] = existing with
+        return entries[index] = existing with
         {
             IsFavourite = existing.IsFavourite || entry.IsFavourite,
             FavouriteProductionCount = Math.Max(existing.FavouriteProductionCount, entry.FavouriteProductionCount),
@@ -528,7 +639,7 @@ public static class PrismSlimeDietCreatorV02
     /// </summary>
     internal static bool IsCustomFood(SlimeDefinition eater, IdentifiableType food)
     {
-        if (CustomEntries.TryGetValue(eater.ReferenceId, out var entries) && entries.Any(entry => entry.Food.Pointer == food.Pointer)) return true;
+        if (CustomEntriesFor(eater).Any(eaten => eaten.Entry.Food.Pointer == food.Pointer)) return true;
 
         return SelectionsFor(eater).Any(eaten => FoodsOf(eaten.Selection, eater, eaten.Owner).Any(type => type.Pointer == food.Pointer));
     }
@@ -557,8 +668,14 @@ public static class PrismSlimeDietCreatorV02
             entries.Add(entry);
         }
 
+        var decided = CustomEntriesFor(eater)
+            .Where(custom => custom.Entry.Produces != null)
+            .Select(custom => custom.Entry.Food.Pointer)
+            .ToHashSet();
+
         foreach (var (owner, selection) in selections)
         {
+            var decides  = selection.Produces != null && selection.Becomes == null;
             var produces = (selection.Produces ?? diet.ProduceIdents.AsEnumerable()).Where(type => type != null).ToList();
 
             var favouriteCount = selection.FavouriteProductionCount > 0
@@ -567,8 +684,13 @@ public static class PrismSlimeDietCreatorV02
 
             foreach (var food in FoodsOf(selection, eater, owner))
             {
+                var first = decides && decided.Add(food.Pointer);
+
                 if (eaten.TryGetValue(food.Pointer, out var existing))
                 {
+                    if (first)
+                        SetProduced(eater, owner, existing, produces, produced => BuildSelectionEntry(food, produced, selection, favouriteCount));
+
                     if (!selection.IsFavourite) continue;
 
                     foreach (var entry in existing)

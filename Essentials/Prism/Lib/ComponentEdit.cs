@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Linq;
+using Il2CppMonomiPark.SlimeRancher;
 using Starlight.Networking;
 using UObject = UnityEngine.Object;
 
@@ -80,6 +82,21 @@ public abstract class ComponentEdit
                 LogError($"Prism: Component edit {edit.GetType().Name} failed on '{target.name}'", ex);
             }
         }
+
+        DropRemovedBehaviours(target);
+    }
+
+    /// <summary>
+    /// Takes removed behaviours out of the list a slime picks its next action from
+    /// </summary>
+    internal static void DropRemovedBehaviours(GameObject target)
+    {
+        var plexer = target.GetComponent<SubbehaviourPlexer>();
+        if (plexer == null || plexer._subbehaviors == null) return;
+
+        if (plexer._subbehaviors.AsEnumerable().All(behaviour => behaviour != null)) return;
+
+        plexer._subbehaviors = plexer._subbehaviors.AsEnumerable().Where(behaviour => behaviour != null).ToIl2CppArray();
     }
 
     private sealed class AddEdit<T> : ComponentEdit where T : Component
