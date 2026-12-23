@@ -1,4 +1,5 @@
 ﻿using Il2CppMonomiPark.SlimeRancher.Damage;
+using Il2CppMonomiPark.SlimeRancher.DataModel;
 using Il2CppMonomiPark.SlimeRancher.Drone;
 using Il2CppMonomiPark.SlimeRancher.Slime;
 using Il2CppMonomiPark.SlimeRancher.World;
@@ -71,6 +72,8 @@ internal class KillCommand : StarlightCommand
     {
         if (!growth || !growth.gameObject.scene.IsValid() || !growth.gameObject.activeInHierarchy) return false;
 
+        ForgetGrowth(growth);
+
         if (!growth._cellDirector || !BossFightController.Instance)
         {
             Object.Destroy(growth.gameObject);
@@ -83,5 +86,22 @@ internal class KillCommand : StarlightCommand
         if (growth._grapple) growth._grapple.ForceBreak();
         growth.StartCoroutine(growth.ReachedTarget(false));
         return true;
+    }
+
+    internal static void ForgetGrowth(TarrGrowthController growth)
+    {
+        if (!growth || !sceneContext || sceneContext.GameModel == null) return;
+
+        IdentifiableModel saved = null;
+        foreach (var entry in sceneContext.GameModel.identifiables)
+        {
+            var body = entry.Value?.TryCast<ActorModel>()?.transform;
+            if (!body || body.Pointer != growth.transform.Pointer) continue;
+
+            saved = entry.Value;
+            break;
+        }
+
+        if (saved != null) sceneContext.GameModel.DestroyIdentifiableModel(saved);
     }
 }
