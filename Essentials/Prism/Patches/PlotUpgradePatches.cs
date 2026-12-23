@@ -1,4 +1,5 @@
 using Il2CppMonomiPark.SlimeRancher.UI.Plot;
+using Il2CppMonomiPark.SlimeRancher.UI.Purchase;
 using Starlight.Prism.Lib;
 using Starlight.Storage;
 
@@ -62,6 +63,82 @@ internal static class PlotUpgradeHiddenPatch
         catch (Exception ex)
         {
             LogError("Prism: Failed to update whether a (custom) plot upgrade is hidden", ex);
+        }
+    }
+}
+
+/// <summary>
+/// Remembers which menu entry the shown details belong to
+/// </summary>
+[PrismPatch]
+[HarmonyPatch(typeof(PlotPurchaseMenuMapper), nameof(PlotPurchaseMenuMapper.GetDetailsViewModel))]
+internal static class PlotDetailsPatch
+{
+    public static void Postfix(PlotPurchaseItemModel data, PurchaseItemDetailsViewModel __result)
+    {
+        try
+        {
+            PrismLibPlots.RememberDetails(__result?.PurchaseItemDetailsContentViewModel, data);
+        }
+        catch (Exception ex)
+        {
+            LogError("Prism: Failed to read the item cost of a plot or plot upgrade", ex);
+        }
+    }
+}
+
+/// <summary>
+/// Shows the items a plot or plot upgrade costs, the game only shows newbucks
+/// </summary>
+[PrismPatch]
+[HarmonyPatch(typeof(PurchaseItemDetailsContentView), nameof(PurchaseItemDetailsContentView.BindData))]
+internal static class PlotItemCostPatch
+{
+    public static void Postfix(PurchaseItemDetailsContentView __instance, PurchaseItemDetailsContentViewModel data)
+    {
+        try
+        {
+            PrismLibPlots.ShowItemCosts(__instance, data);
+        }
+        catch (Exception ex)
+        {
+            LogError("Prism: Failed to show the item cost of a plot or plot upgrade", ex);
+        }
+    }
+}
+
+/// <summary>
+/// Says that resources are missing, the game says newbucks whatever it is
+/// </summary>
+[PrismPatch]
+[HarmonyPatch(typeof(LandPlotUIRoot), nameof(LandPlotUIRoot.OnAction))]
+internal static class PlotMissingItemsPatch
+{
+    public static void Prefix(PlotPurchaseItemModel plotPurchaseItemModel, out bool __state)
+    {
+        __state = false;
+
+        try
+        {
+            __state = PrismLibPlots.IsMissingItems(plotPurchaseItemModel);
+        }
+        catch (Exception ex)
+        {
+            LogError("Prism: Failed to check the items for a plot or plot upgrade", ex);
+        }
+    }
+
+    public static void Postfix(LandPlotUIRoot __instance, bool __state)
+    {
+        if (!__state) return;
+
+        try
+        {
+            __instance.Error(gameContext.UITemplates.errorInsufCraftMessage);
+        }
+        catch (Exception ex)
+        {
+            LogError("Prism: Failed to tell that items are missing for a plot or plot upgrade", ex);
         }
     }
 }

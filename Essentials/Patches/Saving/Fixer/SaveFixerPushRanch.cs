@@ -22,7 +22,7 @@ internal static class SaveFixerPushRanch
                     //Remove invalid plot
                     if (plot == null)
                         ranch.Plots.Remove(plot);
-                    if (!Enum.IsDefined<LandPlot.Id>(plot.TypeId))
+                    if (!Enum.IsDefined<LandPlot.Id>(plot.TypeId) && PrismLibPlots.CreatedId((LandPlot.Id)plot.TypeId) == null)
                         ranch.Plots.Remove(plot);
                     else
                         foreach (LandPlot.Upgrade upgrade in plot.Upgrades.ToArray())

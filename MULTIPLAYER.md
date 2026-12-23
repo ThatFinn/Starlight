@@ -134,6 +134,8 @@ Without any of that, an action runs wherever the game has it happen:
 | Eat, produce, damage, death, hold, vac in, shoot out, sell | Where it happened. **What it spawns or pays is shared, so this is often all you need** |
 | Spawn                                                      | On every machine, each with its own copy. `IsNew` is only true where it was spawned    |
 | Remove                                                     | On every machine, as each one removes its own copy                                     |
+| Plot set up                                                | On every machine, also for whoever joins later. Needs no attribute and ignores them    |
+| Plot bought                                                | Only for the player who bought it                                                      |
 | Plot upgrade applied                                       | On every machine, also for whoever joins later. Needs no attribute and ignores them    |
 | Plot upgrade bought                                        | Only for the player who bought it                                                      |
 

@@ -9,7 +9,7 @@ using UnityEngine.Localization;
 namespace Starlight.Prism.Creators;
 
 /// <summary>
-/// The cost of a plot upgrade
+/// The cost of a plot or a plot upgrade
 /// </summary>
 public record PlotUpgradeCost
 {
@@ -61,6 +61,12 @@ public record PlotUpgradeRequest
     /// </summary>
     /// <remarks> Null = the template's icon </remarks>
     public Sprite? Icon { get; init; }
+
+    /// <summary>
+    /// How the colors of the template's icon change
+    /// </summary>
+    /// <remarks> Null keeps the template's icon as it is; ignored when there is an <see cref="Icon"/> specified </remarks>
+    public ColorShift? ArtShift { get; init; }
 
     /// <summary>
     /// The cost of the upgrade
@@ -126,6 +132,12 @@ public record PlotUpgradeEdit
     public Sprite? Icon { get; init; }
 
     /// <summary>
+    /// How the colors of its icon change
+    /// </summary>
+    /// <remarks> Ignored when there is an <see cref="Icon"/> specified </remarks>
+    public ColorShift? ArtShift { get; init; }
+
+    /// <summary>
     /// The new cost
     /// </summary>
     public PlotUpgradeCost? Cost { get; init; }
@@ -183,6 +195,7 @@ public record CreatedPlotUpgrade(LandPlot.Upgrade Upgrade, LandPlot.Id Plot, Plo
 /// {
 ///     Name        = "Heater",
 ///     DisplayName = AddTranslation("Corral Heater"),
+///     ArtShift    = new ColorShift(Color.blue, Color.red),
 ///     Cost        = new PlotUpgradeCost { Newbucks = 500 },
 ///     Requires    = new[] { LandPlot.Upgrade.WALLS },
 ///     Actions     = new PlotUpgradeActions { CustomApplyAction = applied => AddHeater(applied.Plot) }
@@ -230,7 +243,7 @@ public static class PrismPlotUpgradeCreatorV02
         }
 
         PrismLibPlots.RegisterCreated(upgrade, referenceId);
-        PrismLibPlots.Change(item, request.DisplayName, request.Description, request.Icon, request.Cost, request.Pedia);
+        PrismLibPlots.Change(item, request.DisplayName, request.Description, request.Icon, request.Cost, request.Pedia, request.ArtShift);
         PrismLibPlots.SetRules(item, request.Requires, null);
         PrismLibPlots.AddEffect(request.Plot, upgrade, item.Pointer, request.Components, request.Actions);
 
@@ -258,7 +271,7 @@ public static class PrismPlotUpgradeCreatorV02
             return false;
         }
 
-        PrismLibPlots.Change(item, edit.DisplayName, edit.Description, edit.Icon, edit.Cost, edit.Pedia);
+        PrismLibPlots.Change(item, edit.DisplayName, edit.Description, edit.Icon, edit.Cost, edit.Pedia, edit.ArtShift);
         PrismLibPlots.SetRules(item, edit.Requires, edit.Hidden);
         PrismLibPlots.AddEffect(edit.Plot, edit.Upgrade, item.Pointer, edit.Components, edit.Actions);
 
