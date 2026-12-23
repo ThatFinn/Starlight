@@ -13,6 +13,7 @@ public static class PlortMarketScreenObject
         "zoneConservatory/cellConservatory/Sector/Ranch Features/techMarket (1)/decor";
 
     private const string ScreenName = "market_screen_upper";
+    private const string LowerName  = "market_screen_lower";
 
     private static readonly Vector3 ScreenPosition = new(573.4398f, 23.4f, 337.0001f);
     private static readonly Vector3 ScreenRotation = new(0f, 270f, 0f);
@@ -67,6 +68,8 @@ public static class PlortMarketScreenObject
         placed = copy;
         UpperScreenOffset = ScreenPosition - source.transform.position;
 
+        PlaceLower(source, copy.transform);
+
         return true;
     }
 
@@ -76,6 +79,22 @@ public static class PlortMarketScreenObject
     public static void SetVisible(bool visible)
     {
         if (placed != null) placed.SetActive(visible);
+    }
+
+    private static void PlaceLower(GameObject source, Transform upper)
+    {
+        var mesh = source.GetComponent<MeshFilter>()?.sharedMesh;
+        if (mesh == null) return;
+
+        var lower = UObject.Instantiate(source, upper);
+        lower.name = LowerName;
+
+        lower.transform.localPosition = Vector3.down * mesh.bounds.max.y;
+        lower.transform.localRotation = Quaternion.identity;
+        lower.transform.localScale    = Vector3.one;
+
+        for (var i = 0; i < lower.transform.childCount; i++)
+            UObject.Destroy(lower.transform.GetChild(i).gameObject);
     }
 
     private static GameObject? Find(string path)
