@@ -21,6 +21,8 @@ internal static class PageArt
 
     private static readonly Dictionary<System.IntPtr, Pending> Recolors = new();
 
+    private static readonly Dictionary<System.IntPtr, (string Guid, ColorShift[] Shifts)> RadiantRecolors = new();
+
     private static bool prewarming;
     
     private static readonly Dictionary<System.IntPtr, List<System.Action<Sprite>>> Recoloring = new();
@@ -150,6 +152,47 @@ internal static class PageArt
 
         Recolors[type.Pointer] = new Pending(type, type.name, guid, shifts.ToList());
     }
+
+    /// <summary>
+    /// Registers the recolor a radiant slime form's icon was made with
+    /// </summary>
+    /// <remarks> Does nothing for icons that aren't made from the icon of either look </remarks>
+    /// <param name="slime"> The slime </param>
+    /// <param name="form"> Its radiant form </param>
+    /// <param name="source"> The native radiant look the form copies, if any </param>
+    /// <param name="baseAppearance"> The slime's normal look </param>
+    internal static void RegisterRadiantRecolor(SlimeDefinition slime, SlimeAppearance form, SlimeAppearance? source, SlimeAppearance baseAppearance)
+    {
+        RadiantRecolors.Remove(slime.Pointer);
+
+        var original = form._icon.RecoloredFrom();
+        if (original == null) return;
+
+        var guid = source != null && source._icon.RecoloredFrom() == original ? source._fullArt?.AssetGUID
+            : baseAppearance._icon.RecoloredFrom() == original ? ArtGuidOf(slime)
+            : null;
+
+        if (string.IsNullOrEmpty(guid)) return;
+
+        if (form._icon.TryGetRecolor(out _, out var shifts)) RadiantRecolors[slime.Pointer] = (guid, shifts);
+        else form._fullArt = new AssetReferenceT<Sprite>(guid);
+    }
+
+    /// <summary>
+    /// Hands the recolor of a slime's radiant form to its page
+    /// </summary>
+    internal static void AttachRadiantRecolor(PediaEntry entry, SlimeDefinition slime)
+    {
+        if (!RadiantRecolors.Remove(slime.Pointer, out var recolor)) return;
+
+        Recolors[entry.Pointer] = new Pending(entry, entry.name, recolor.Guid, recolor.Shifts.ToList());
+    }
+
+    /// <summary>
+    /// The native picture a created thing uses, recolored or not
+    /// </summary>
+    private static string? ArtGuidOf(IdentifiableType type) =>
+        Recolors.TryGetValue(type.Pointer, out var pending) ? pending.Guid : type._fullArt?.AssetGUID;
 
     /// <summary>
     /// Adds a color shift to a created thing's art

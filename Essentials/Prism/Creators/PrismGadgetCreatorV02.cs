@@ -376,7 +376,17 @@ public static class PrismGadgetCreatorV02
     {
         gadget.icon = request.Icon ?? template.icon;
 
-        if (request.Icon != null || request.ArtShift is not { } shift) return;
+        if (request.Icon != null)
+        {
+            PageArt.RegisterRecolorOf(gadget, request.Icon, template.FullArtReference, template.icon);
+            return;
+        }
+
+        if (request.ArtShift is not { } shift)
+        {
+            PageArt.KeepFullArtFrom(gadget, template);
+            return;
+        }
 
         gadget.icon = template.icon.Recolor(shift) ?? template.icon;
         

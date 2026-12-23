@@ -54,6 +54,11 @@ public static class SpriteEUtil
     }
 
     /// <summary>
+    /// The sprite a recolored one was made from, or the sprite itself
+    /// </summary>
+    internal static Sprite? RecoloredFrom(this Sprite? sprite) => sprite.TryGetRecolor(out var source, out _) ? source : sprite;
+
+    /// <summary>
     /// Recolors a game's icon
     /// </summary>
     public static Sprite? Recolor(this Sprite? source, Color from, Color to) => source.Recolor(new ColorShift(from, to));

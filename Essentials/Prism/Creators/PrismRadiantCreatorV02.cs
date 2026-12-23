@@ -27,7 +27,10 @@ public sealed record RadiantRequest
     /// <summary>
     /// The large picture on its Slimepedia page
     /// </summary>
-    /// <remarks> Without one the page shows the icon </remarks>
+    /// <remarks>
+    /// Without one the page shows the picture of the look it copies, recolored like the icon;
+    /// An <see cref="Icon"/> that isn't a recolor of that look's is shown itself (in low quality)
+    /// </remarks>
     public Sprite? FullArt { get; init; }
 
     /// <summary>
@@ -129,7 +132,9 @@ public static class PrismRadiantCreatorV02
         var variant = AppearanceCloner.Clone(source ?? baseAppearance, name);
         variant._appearType = SlimeAppearance.AppearanceType.RADIANT_BASE;
         UseRadiantStoneForm(variant, RadiantBaseStoneForm);
-        variant._icon = request.Icon ?? SpriteEUtil.Recolor(source?._icon ?? baseAppearance._icon, (source ?? baseAppearance)._colorPalette.Middle, request.Palette.Middle) ?? baseAppearance._icon;
+
+        var shift = new ColorShift((source ?? baseAppearance)._colorPalette.Middle, request.Palette.Middle);
+        variant._icon = request.Icon ?? SpriteEUtil.Recolor(source?._icon ?? baseAppearance._icon, shift) ?? baseAppearance._icon;
         
         variant._fullArt = null;
         
@@ -141,7 +146,14 @@ public static class PrismRadiantCreatorV02
         Attempt(name, "radiant glow",            () => ApplyGlow(variant, request.Glowing, request.Palette.Middle));
 
         definition.RadiantBase = variant;
-        PageArt.RegisterRadiant(definition, request.FullArt);
+
+        if (request.FullArt != null)
+            PageArt.RegisterRadiant(definition, request.FullArt);
+        else if (request.Icon == null && source == null && PageArt.For(definition) is { } art)
+            PageArt.RegisterRadiant(definition, art.Recolor(shift));
+        else
+            PageArt.RegisterRadiantRecolor(definition, variant, source, baseAppearance);
+
         definition.AppearancesDefault = definition.AppearancesDefault.AddToNew(variant);
 
         Register(definition, variant, baseAppearance);

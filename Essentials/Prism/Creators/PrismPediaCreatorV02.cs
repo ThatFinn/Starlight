@@ -4,6 +4,7 @@ using UObject = UnityEngine.Object;
 using Il2CppMonomiPark.SlimeRancher.Pedia;
 using Starlight.Prism.Data.Pedia;
 using Starlight.Prism.Lib;
+using Starlight.Prism.Patches;
 using UnityEngine.Localization;
 using Starlight.Prism.Creators.Actions;
 
@@ -613,6 +614,7 @@ public static class PrismPediaCreatorV02
         FillInformation(entry, entryName, request.Description, request.Sections, request.CustomUnlockAction);
         entry._persistenceId = PediaSaveIds.RadiantPrefix;
         entry._slimeDefinition = subject;
+        PageArt.AttachRadiantRecolor(entry, subject);
         entry._title = subject.localizedName;
         entry._highlightSet = FindHighlightSet(request.FactSet);
         if (!request.CanBeRecolored) entry.SetCanBeRecolored(false);
