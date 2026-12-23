@@ -780,7 +780,7 @@ public class StarlightConsole : StarlightMenu
     void Execute()
     {
         string cmds = _commandInput.text;
-        _commandHistory.Add(cmds);
+        if (_commandHistory.Count == 0 || _commandHistory[^1] != cmds) _commandHistory.Add(cmds);
         _commandHistoryIdx = _commandHistory.Count - 1;
         _commandInput.text = "";
         _autoCompleteContent.DestroyAllChildren();
