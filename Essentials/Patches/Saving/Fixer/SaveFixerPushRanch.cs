@@ -2,6 +2,7 @@ using System;
 using Il2CppMonomiPark.SlimeRancher;
 using Il2CppMonomiPark.SlimeRancher.DataModel;
 using Starlight.Commands;
+using Starlight.Prism.Lib;
 
 namespace Starlight.Patches.Saving.Fixer;
 
@@ -25,7 +26,7 @@ internal static class SaveFixerPushRanch
                         ranch.Plots.Remove(plot);
                     else
                         foreach (LandPlot.Upgrade upgrade in plot.Upgrades.ToArray())
-                            if (!Enum.IsDefined<LandPlot.Upgrade>(upgrade))
+                            if (!Enum.IsDefined<LandPlot.Upgrade>(upgrade) && PrismLibPlots.CreatedId(upgrade) == null)
                                 //Remove invalid upgrade
                                 plot.Upgrades.Remove(upgrade);
                 }
