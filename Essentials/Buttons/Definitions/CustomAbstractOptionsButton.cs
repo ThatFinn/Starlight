@@ -10,6 +10,18 @@ public abstract class CustomAbstractOptionsButton
     public int InsertIndex;
     
     public Func<bool> Visible;
+
+    /// <summary>
+    /// The value to show, for a setting that can change outside the menu too
+    /// </summary>
+    /// <remarks> The number for a slider, the index for a row of values </remarks>
+    public Func<int> Current;
+
+    /// <summary>
+    /// Whether a row is only shown its value, which isn't a change
+    /// </summary>
+    internal bool Refreshing;
+
     private OptionsItemDefinition _definition;
     protected virtual OptionsItemDefinition GenerateOptionsItemDefinition()
     {

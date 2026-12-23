@@ -1,12 +1,10 @@
 using System;
-using System.Text.RegularExpressions;
-using Il2CppMonomiPark.ScriptedValue;
+using System.Linq;
 using Il2CppMonomiPark.SlimeRancher.Options;
 using Starlight.Buttons.Definitions;
 using Starlight.Enums;
 using Starlight.Managers;
 using UnityEngine.Localization;
-using UnityEngine.Localization.Settings;
 
 namespace Starlight.Buttons;
 
@@ -32,90 +30,69 @@ public class CustomOptionsButtonSlider : CustomAbstractOptionsButton
     /// <summary>
     /// Text shown for the value,
     /// with <c>{0}</c> where the number goes, like <c>{0}%</c>.
-    /// Null keeps the game's own format.
+    /// Null shows the bare number.
     /// </summary>
     public string displayFormat = null;
     public Action<int> onModify;
-    internal string refID;
-    private static ScriptedFloatOptionDefinition info;
+
+    private static readonly Dictionary<string, LocalizedString> Texts = new();
+
+    private int picked;
 
     protected override OptionsItemDefinition GenerateOptionsItemDefinition()
     {
         if (!string.IsNullOrWhiteSpace(saveid))
             StarlightOptionsButtonManager.InitializeValuesButton(Type, saveid, defaultValue);
 
-        if (info == null) info = GetAny<ScriptedFloatOptionDefinition>();
+        picked = defaultValue;
 
-        var instance = ScriptableObject.CreateInstance<CustomOptionsSliderDefinition>();
+        var values = Enumerable.Range(0, Steps).Select(index => Text(ValueAt(index))).ToArray();
 
-        instance.name = label.GetLocalizedString().Replace(" ", "");
-
-        var partID = "starlightexclude" + MiscEUtil.GetRandomString(20);
-        while (UsedIds.Contains(partID)) partID = "starlightexclude" + MiscEUtil.GetRandomString(20);
-
-        UsedIds.Add(partID);
-
-        refID = "setting." + partID;
-        instance._referenceId = refID;
-        instance._label = label;
-        instance._detailsText = detailsText;
-        instance._applyImmediately = applyImmediately;
-        instance._requireConfirmation = requireConfirmation;
-        instance._isProfileSetting = true;
-        instance.button = this;
-        instance._showTutorialDisclaimer = false;
-        instance._controlPrefab = info._controlPrefab;
-        instance._confirmationPopupConfig = info._confirmationPopupConfig;
-        instance._displayFormat = FormatFor();
-        instance._minValue = minValue;
-        instance._maxValue = Math.Max(maxValue, minValue);
-        instance._stepSize = Math.Max(1, stepSize);
-
-        var start = defaultValue;
-        if (!string.IsNullOrWhiteSpace(saveid))
-            start = StarlightOptionsButtonManager.GetValuesButton(Type, saveid, defaultValue);
-
-        instance._targetValue = ScriptableObject.CreateInstance<ScriptedFloat>();
-        instance._targetValue.Value = Math.Clamp(start, instance._minValue, instance._maxValue);
-        instance._targetValue.OnValueChanged += (Action<float>)(value => Changed(Mathf.RoundToInt(value)));
-
-        try
+        var row = new CustomOptionsButtonValues(label, detailsText, IndexOf(Now()), applyImmediately, false, requireConfirmation, index => Changed(ValueAt(index)), values)
         {
-            var model = instance.CreateOptionItemModel();
-            var byId = gameContext.OptionsDirector._optionsModel.optionsById;
-            if (model != null && !byId.ContainsKey(refID)) byId.Add(refID, model);
-        }
-        catch (Exception e) { LogError(e); }
+            Type        = Type,
+            InsertIndex = InsertIndex,
+            Visible     = () => Visible == null || Visible(),
+            Current     = () => IndexOf(Now()),
+        };
 
-        return instance;
+        return row.GetOptionsItemDef();
+    }
+
+    private int StepSize => Math.Max(1, stepSize);
+
+    private int Steps => (Math.Max(maxValue, minValue) - minValue) / StepSize + 1;
+
+    private int ValueAt(int index) => minValue + index * StepSize;
+
+    private int IndexOf(int value) => Math.Clamp(Mathf.RoundToInt((value - minValue) / (float)StepSize), 0, Steps - 1);
+
+    private int Now()
+    {
+        if (Current != null) return Current();
+
+        return string.IsNullOrWhiteSpace(saveid) ? picked : StarlightOptionsButtonManager.GetValuesButton(Type, saveid, defaultValue);
     }
 
     private void Changed(int value)
     {
+        picked = value;
+
         if (!string.IsNullOrWhiteSpace(saveid))
             StarlightOptionsButtonManager.SetValuesButton(Type, saveid, value);
 
         try { onModify?.Invoke(value); }
         catch (Exception e) { LogError(e); }
     }
-    
-    private LocalizedString FormatFor()
+
+    private LocalizedString Text(int value)
     {
-        if (string.IsNullOrWhiteSpace(displayFormat)) return info._displayFormat;
+        var text = string.IsNullOrWhiteSpace(displayFormat) ? value.ToString() : displayFormat.Replace("{0}", value.ToString());
 
-        try
-        {
-            var reference = info._displayFormat;
-            var table = LocalizationSettings.StringDatabase.GetTable(reference.TableReference);
-            var raw = table.GetEntryFromReference(reference.TableEntryReference).Value;
-            var name = Regex.Match(raw, @"\{([A-Za-z_][A-Za-z0-9_]*)").Groups[1].Value;
+        if (!Texts.TryGetValue(text, out var found))
+            Texts[text] = found = AddTranslation(text, "starlight.slider." + Texts.Count, "UI");
 
-            if (name.Length > 0)
-                return AddTranslation(displayFormat.Replace("{0}", "{" + name + "}"), "starlight.slider." + MiscEUtil.GetRandomString(12), "UI");
-        }
-        catch (Exception e) { LogError(e); }
-
-        return info._displayFormat;
+        return found;
     }
 
     public CustomOptionsButtonSlider(LocalizedString label, LocalizedString detailsText, int defaultValue, int minValue, int maxValue, int stepSize, string displayFormat, Action<int> onModify)
