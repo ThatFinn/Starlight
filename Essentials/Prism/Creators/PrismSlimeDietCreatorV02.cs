@@ -524,6 +524,16 @@ public static class PrismSlimeDietCreatorV02
     }
 
     /// <summary>
+    /// Whether a slime eats something because Prism added it to its diet
+    /// </summary>
+    internal static bool IsCustomFood(SlimeDefinition eater, IdentifiableType food)
+    {
+        if (CustomEntries.TryGetValue(eater.ReferenceId, out var entries) && entries.Any(entry => entry.Food.Pointer == food.Pointer)) return true;
+
+        return SelectionsFor(eater).Any(eaten => FoodsOf(eaten.Selection, eater, eaten.Owner).Any(type => type.Pointer == food.Pointer));
+    }
+
+    /// <summary>
     /// Adds what the slime's selections name and its eat map doesn't have yet
     /// </summary>
     private static void ApplySelections(SlimeDefinition eater)
