@@ -131,7 +131,8 @@ public static class PrismLibAppearances
         structObj.ParentBone = parentBone;
         structObj.AttachedBones = new Il2CppStructArray<SlimeAppearance.SlimeBone>(0);
         
-        var structure = new SlimeAppearanceStructure(baseStruct);
+        var structure = new SlimeAppearanceStructure(baseStruct) { SupportsFaces = false };
+        SlimeStructures.UseDefaultMaterials(structure);
         structure.Element = ScriptableObject.CreateInstance<SlimeAppearanceElement>();
         structure.Element.CastsShadows = true;
         structure.Element.Name = elementName;
@@ -162,7 +163,8 @@ public static class PrismLibAppearances
             structObj.ParentBone = parentBone;
             structObj.AttachedBones = new Il2CppStructArray<SlimeAppearance.SlimeBone>(0);
             
-            var structure = new SlimeAppearanceStructure(baseStruct);
+            var structure = new SlimeAppearanceStructure(baseStruct) { SupportsFaces = false };
+            SlimeStructures.UseDefaultMaterials(structure);
             structure.Element = ScriptableObject.CreateInstance<SlimeAppearanceElement>();
             structure.Element.CastsShadows = true;
             structure.Element.Name = elementName;

@@ -52,8 +52,8 @@ public static class SlimeStructures
 
         var template = appearance.Structures[0];
         
-        var host = new GameObject(pieceName) { hideFlags = HideFlags.DontUnloadUnusedAsset };
-        UObject.DontDestroyOnLoad(host);
+        var host = Prefabs.CreateEmpty(pieceName);
+        host.hideFlags = HideFlags.DontUnloadUnusedAsset;
 
         host.transform.localEulerAngles = request.EulerAngles;
         host.transform.localPosition = request.Position;
@@ -69,6 +69,7 @@ public static class SlimeStructures
 
         var structure = new SlimeAppearanceStructure(template) { SupportsFaces = false };
         ApplyMaterial(structure, template, renderer, request, appearance);
+        UseDefaultMaterials(structure);
 
         var element = ScriptableObject.CreateInstance<SlimeAppearanceElement>();
         element.hideFlags = HideFlags.DontUnloadUnusedAsset;
@@ -125,10 +126,23 @@ public static class SlimeStructures
     /// <summary>
     /// Whether a structure is the body rather than a piece hanging off it
     /// </summary>
-    private static bool IsBody(SlimeAppearanceStructure structure) =>
+    internal static bool IsBody(SlimeAppearanceStructure structure) =>
         structure.SupportsFaces
         || structure.Element.Type == SlimeAppearanceElement.ElementType.BODY
         || structure.Element.Name?.Contains("Body", StringComparison.OrdinalIgnoreCase) == true;
+
+    /// <summary>
+    /// Makes a structure with a single piece show its default materials
+    /// </summary>
+    internal static void UseDefaultMaterials(SlimeAppearanceStructure structure) =>
+        structure.ElementMaterials = new[]
+        {
+            new SlimeAppearanceMaterials
+            {
+                OverrideDefaults = false,
+                Materials        = structure.DefaultMaterials
+            }
+        }.ToIl2CppArray();
 
     /// <summary>
     /// Gives the new piece its own material with the artwork
@@ -175,8 +189,11 @@ public static class SlimeStructures
         Use(structure, renderer, material);
     }
 
-    private static void UseOwnMaterial(SlimeAppearanceStructure structure, MeshRenderer renderer, Material material, SlimeAppearance appearance)
+    private static void UseOwnMaterial(SlimeAppearanceStructure structure, MeshRenderer renderer, Material source, SlimeAppearance appearance)
     {
+        var material = UObject.Instantiate(source);
+        material.hideFlags = HideFlags.DontUnloadUnusedAsset;
+
         Recolor(material, appearance);
         Use(structure, renderer, material);
     }
@@ -222,7 +239,7 @@ public static class SlimeStructures
         string ownerName)
     {
         var conflicts = BodyPartKeywords
-            .Where(part => request.Name.Contains(part.Keyword, StringComparison.OrdinalIgnoreCase))
+            .Where(part => IsNamedAfter(request.Name, part.Keyword))
             .ToList();
 
         if (conflicts.Count == 0) return;
@@ -244,7 +261,7 @@ public static class SlimeStructures
             var type = element?.Type;
 
             var isConflict = conflicts.Any(part =>
-                (name != null && name.Contains(part.Keyword, StringComparison.OrdinalIgnoreCase)) ||
+                (name != null && IsNamedAfter(name, part.Keyword)) ||
                 (type != null && type == part.ElementType));
 
             if (!isConflict) kept.Add(structure);
@@ -252,6 +269,22 @@ public static class SlimeStructures
 
         if (kept.Count != appearance.Structures.Length)
             appearance.Structures = kept.ToIl2CppArray();
+    }
+
+    private static bool IsNamedAfter(string name, string keyword)
+    {
+        for (var at = name.IndexOf(keyword, StringComparison.OrdinalIgnoreCase);
+             at >= 0;
+             at = name.IndexOf(keyword, at + 1, StringComparison.OrdinalIgnoreCase))
+        {
+            if (at == 0 || !char.IsLetter(name[at - 1]) || (char.IsUpper(name[at]) && char.IsLower(name[at - 1]))) return true;
+
+            // "catears"
+            var end = at + keyword.Length;
+            if (end < name.Length && name[end] is 's' or 'S' && (end + 1 == name.Length || !char.IsLetter(name[end + 1]))) return true;
+        }
+
+        return false;
     }
 
     private static readonly (string Keyword, SlimeAppearanceElement.ElementType ElementType)[] BodyPartKeywords =

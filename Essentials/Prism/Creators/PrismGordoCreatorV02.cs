@@ -1,5 +1,6 @@
 ﻿using System;
 using UObject = UnityEngine.Object;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Starlight.Prism.Data.Appearance;
 using Starlight.Prism.Patches;
 using Starlight.Prism.Lib;
@@ -16,7 +17,7 @@ public record GordoRequest
     /// <summary>
     /// The slime this is a gordo of
     /// </summary>
-    /// <remarks> Its colors, face and body structures carry over </remarks>
+    /// <remarks> Its colors, face and structures carry over, so attach custom structures before creating the gordo </remarks>
     public required CreatedSlime Slime { get; init; }
 
     /// <summary>
@@ -192,6 +193,11 @@ public static class PrismGordoCreatorV02
         {
             face.HappyMouth = happy.Mouth;
         }
+
+        if (Expression(slimeFace, SlimeFace.SlimeExpression.CHOMP_OPEN) is { Mouth: not null } chomp)
+        {
+            face.ChompOpenMouth = chomp.Mouth;
+        }
     }
 
     private static FaceEntry? Expression(SlimeFace face, SlimeFace.SlimeExpression wanted)
@@ -248,51 +254,176 @@ public static class PrismGordoCreatorV02
     private static void CarryStructures(GameObject prefab, CreatedSlime slime)
     {
         var structures = slime.Appearance?.Structures;
-        if (structures == null) return;
+        var skeleton = slime.Definition.prefab;
+        if (structures == null || skeleton == null) return;
 
-        var host = BodyOf(prefab);
-        if (host == null) return;
+        var body = BodyOf(prefab);
+        if (body == null) return;
 
-        var scale = ScaleOf(prefab);
+        var fit = FitOf(prefab);
 
         foreach (var structure in structures.AsEnumerable())
         {
+            if (structure?.Element == null || SlimeStructures.IsBody(structure)) continue;
+
             try
             {
-                AttachStructure(structure, host, scale);
+                AttachStructure(structure, body, skeleton.transform, fit);
             }
-            catch { }
+            catch (Exception ex)
+            {
+                LogError($"Prism: Failed to put '{structure.Element.name}' on the gordo of '{slime.ObjectName}'", ex);
+            }
         }
     }
 
-    private static bool AttachStructure(SlimeAppearanceStructure? structure, Transform host, float scale)
+    private static void AttachStructure(SlimeAppearanceStructure structure, Transform body, Transform skeleton, Vector3 fit)
     {
-        var prefabs = structure?.Element?.Prefabs;
-        if (prefabs == null || prefabs.Length == 0) return false;
+        var pieces = structure.Element.Prefabs;
+        if (pieces == null) return;
 
-        var source = prefabs[0];
-        if (source == null) return false;
+        var closest = int.MaxValue;
+        foreach (var piece in pieces)
+            if (piece != null && !piece.IgnoreLODIndex) closest = Mathf.Min(closest, LevelOf(piece));
 
-        var filter = source.GetComponent<MeshFilter>();
-        if (filter?.sharedMesh == null) return false;
+        for (var index = 0; index < pieces.Length; index++)
+        {
+            var piece = pieces[index];
+            if (piece == null) continue;
+            if (!piece.IgnoreLODIndex && LevelOf(piece) != closest) continue;
+
+            AttachPiece(piece, MaterialsOf(structure, index), body, skeleton, fit);
+        }
+    }
+
+    private static int LevelOf(SlimeAppearanceObject piece)
+    {
+        if (piece.LodIndices == null || piece.LodIndices.Length == 0) return piece.LODIndex;
+
+        var level = int.MaxValue;
+        foreach (var index in piece.LodIndices) level = Mathf.Min(level, index);
+
+        return level;
+    }
+
+    private static Il2CppReferenceArray<Material>? MaterialsOf(SlimeAppearanceStructure structure, int index)
+    {
+        var own = structure.ElementMaterials;
+
+        return own != null && index < own.Length && own[index].OverrideDefaults
+            ? own[index].Materials
+            : structure.DefaultMaterials;
+    }
+
+    private static void AttachPiece(
+        SlimeAppearanceObject source,
+        Il2CppReferenceArray<Material>? materials,
+        Transform body,
+        Transform skeleton,
+        Vector3 fit)
+    {
+        var skinned = source.GetComponent<SkinnedMeshRenderer>();
+        var mesh = skinned != null ? skinned.sharedMesh : source.GetComponent<MeshFilter>()?.sharedMesh;
+        if (mesh == null) return;
+
+        var parent = BoneFor(source.ParentBone, body, skeleton);
+        if (parent == null)
+        {
+            LogWarning($"Prism: '{source.name}' hangs from {source.ParentBone}, which its slime doesn't have");
+            return;
+        }
 
         var piece = new GameObject(source.name + "OnGordo");
-        piece.transform.SetParent(host, worldPositionStays: false);
-        
-        piece.transform.localPosition = source.transform.localPosition * scale;
+        Renderer renderer;
+
+        if (skinned != null && source.AttachedBones is { Length: > 0 } attached)
+        {
+            piece.transform.SetParent(parent, worldPositionStays: false);
+
+            var bones = new Transform[attached.Length];
+            for (var index = 0; index < bones.Length; index++)
+                bones[index] = BoneFor(attached[index], body, skeleton) ?? parent;
+
+            var rigged = piece.AddComponent<SkinnedMeshRenderer>();
+            rigged.sharedMesh  = mesh;
+            rigged.bones       = bones;
+            rigged.rootBone    = BoneFor(source.RootBone, body, skeleton);
+            rigged.localBounds = skinned.localBounds;
+            renderer           = rigged;
+        }
+        else
+        {
+            piece.transform.SetParent(FittedTo(parent, body, fit), worldPositionStays: false);
+
+            piece.AddComponent<MeshFilter>().sharedMesh = mesh;
+            renderer = piece.AddComponent<MeshRenderer>();
+        }
+
+        piece.transform.localPosition = source.transform.localPosition;
         piece.transform.localRotation = source.transform.localRotation;
-        piece.transform.localScale = source.transform.localScale * scale;
+        piece.transform.localScale    = source.transform.localScale;
 
-        piece.AddComponent<MeshFilter>().sharedMesh = filter.sharedMesh;
-
-        var renderer = piece.AddComponent<MeshRenderer>();
-        var materials = structure!.DefaultMaterials;
-
-        if (materials is { Length: > 0 } && materials[0] != null)
-            renderer.material = materials[0];
-
-        return true;
+        if (materials is { Length: > 0 }) renderer.sharedMaterials = materials;
     }
+
+    private static Transform FittedTo(Transform bone, Transform body, Vector3 fit)
+    {
+        if (Quaternion.Angle(bone.rotation, body.rotation) > 1f) return bone;
+
+        var holder = new GameObject("GordoFit").transform;
+        holder.SetParent(bone, worldPositionStays: false);
+        holder.localScale = fit;
+
+        return holder;
+    }
+
+    private static Transform? BoneFor(SlimeAppearance.SlimeBone bone, Transform body, Transform skeleton)
+    {
+        if (bone == SlimeAppearance.SlimeBone.NONE) return body;
+
+        var index = (int)bone;
+        if (index < 0 || index >= BoneNames.Length) return null;
+
+        var original = Named(skeleton, BoneNames[index]);
+        return original == null ? Named(body, BoneNames[index]) : Matching(original, body, skeleton);
+    }
+
+    private static Transform Matching(Transform original, Transform body, Transform skeleton)
+    {
+        var existing = Named(body, original.name);
+        if (existing != null) return existing;
+
+        if (original.parent == null || original.Pointer == skeleton.Pointer) return body;
+
+        var added = new GameObject(original.name).transform;
+        added.SetParent(Matching(original.parent, body, skeleton), worldPositionStays: false);
+        added.localPosition = original.localPosition;
+        added.localRotation = original.localRotation;
+        added.localScale    = original.localScale;
+
+        return added;
+    }
+
+    private static Transform? Named(Transform root, string name)
+    {
+        foreach (var child in root.GetComponentsInChildren<Transform>(true))
+            if (child.name == name) return child;
+
+        return null;
+    }
+
+    private static readonly string[] BoneNames =
+    {
+        string.Empty,
+        "bone_root", "bone_attachment", "bone_slime", "bone_core",
+        "bone_skin_bac", "bone_skin_bot", "bone_skin_fro", "bone_skin_lef", "bone_skin_rig", "bone_jiggle_top",
+        "bone_spinner", "bone_wing_left", "bone_wing_right",
+        "bone_skin_ear_lef", "bone_jiggle_ear_lef", "bone_skin_ear01_lef", "bone_jiggle_ear01_lef",
+        "bone_skin_ear_rig", "bone_jiggle_ear_rig", "bone_skin_ear01_rig", "bone_jiggle_ear01_rig",
+        "bone_skin_tail_base", "bone_jiggle_tail_base", "bone_skin_tail01", "bone_jiggle_tail01",
+        "bone_skin_tail02", "bone_jiggle_tail02", "bone_skin_tail03", "bone_jiggle_tail03",
+        "bone_alt_wing_left", "bone_alt_wing_right"
+    };
 
     private static Transform? BodyOf(GameObject prefab)
     {
@@ -304,23 +435,16 @@ public static class PrismGordoCreatorV02
     }
 
     /// <summary>
-    /// How much bigger the gordo slime is than its base
+    /// How much wider and taller the gordo slime's body is than a slime's
     /// </summary>
-    private static float ScaleOf(GameObject prefab)
+    private static Vector3 FitOf(GameObject prefab)
     {
         var renderer = prefab.GetComponentInChildren<SkinnedMeshRenderer>(includeInactive: true);
-        if (renderer?.sharedMesh == null) return DefaultScale;
-        
+        if (renderer?.sharedMesh == null) return Vector3.one;
+
         var size = renderer.sharedMesh.bounds.size;
-        var largest = Mathf.Max(size.x, Mathf.Max(size.y, size.z));
-
-        return largest > 0.1f ? largest : DefaultScale;
+        return Mathf.Min(size.x, Mathf.Min(size.y, size.z)) > 0.1f ? size : Vector3.one;
     }
-
-    /// <summary>
-    /// The fallback scale
-    /// </summary>
-    private const float DefaultScale = 5f;
 
     /// <summary>
     /// An existing gordo slime to copy
@@ -332,10 +456,16 @@ public static class PrismGordoCreatorV02
 
         if (known == null) return (null, null);
 
-        foreach (var pair in known)
-            if (pair.Key != null && pair.Value != null) return (pair.Key, pair.Value);
+        (IdentifiableType? Type, GameObject? Prefab) found = (null, null);
 
-        return (null, null);
+        foreach (var pair in known)
+        {
+            if (pair.Key == null || pair.Value == null) continue;
+            if (pair.Key.name == "PinkGordo") return (pair.Key, pair.Value);
+            if (found.Type == null) found = (pair.Key, pair.Value);
+        }
+
+        return found;
     }
 
     /// <summary>
