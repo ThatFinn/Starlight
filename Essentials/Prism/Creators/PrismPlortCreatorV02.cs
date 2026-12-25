@@ -92,6 +92,12 @@ public sealed record PlortRequest
     /// </summary>
     /// <remarks> Null charges like any plort the game does not list (5 energy, down to 1 as the station fills); Use <see cref="Data.Drones.DroneFuel.Like"/> to copy a native plort </remarks>
     public DroneFuel? DroneFuel { get; init; }
+
+    /// <summary>
+    /// The item it comes right after in the refinery
+    /// </summary>
+    /// <remarks> Null = sorted by name; The plort market has its own order </remarks>
+    public IdentifiableType? After { get; init; }
 }
 
 /// <summary>
@@ -130,6 +136,7 @@ public static class PrismPlortCreatorV02
             PediaFactSet = PediaFactSetKind.Resource,
             Components   = request.Components,
             Actions      = request.Actions,
+            After        = request.After,
             Groups       = request.Edible
                 ? new[] { Groups.Names.Plort, Groups.Names.EdiblePlortFood, Groups.Names.PlortDroneExplorer }
                 : new[] { Groups.Names.Plort, Groups.Names.PlortDroneExplorer },

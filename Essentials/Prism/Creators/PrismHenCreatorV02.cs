@@ -85,6 +85,18 @@ public sealed record HenRequest
     /// </summary>
     /// <remarks> Examples: it spawns, it is vacuumed in, it is shot out </remarks>
     public ItemActions? Actions { get; init; }
+
+    /// <summary>
+    /// The item the hen comes right after in the item groups that hold both
+    /// </summary>
+    /// <remarks> Also its place in the refinery, if a mod makes it storable there; null = after the template </remarks>
+    public IdentifiableType? After { get; init; }
+
+    /// <summary>
+    /// The item the chick comes right after in the item groups that hold both
+    /// </summary>
+    /// <remarks> Also its place in the refinery, if a mod makes it storable there; null = after the template </remarks>
+    public IdentifiableType? ChickAfter { get; init; }
 }
 
 /// <summary>
@@ -142,7 +154,8 @@ public static class PrismHenCreatorV02
             Texture      = request.Texture,
             Groups       = HenGroups(request.Rarity),
             Components   = request.CanReproduce ? Array.Empty<ComponentEdit>() : new[] { ComponentEdit.Remove<Reproduce>() },
-            Actions      = request.Actions
+            Actions      = request.Actions,
+            After        = request.After
         });
 
         if (hen == null) return null;
@@ -196,7 +209,8 @@ public static class PrismHenCreatorV02
             Template     = chickTemplate,
             Kind         = "Chickadoo",
             Color        = request.Color,
-            Groups       = new[] { Groups.Names.Chick, Groups.Names.Chickens }
+            Groups       = new[] { Groups.Names.Chick, Groups.Names.Chickens },
+            After        = request.ChickAfter
         });
     }
 

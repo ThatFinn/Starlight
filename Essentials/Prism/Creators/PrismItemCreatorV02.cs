@@ -26,6 +26,7 @@ public record ItemRequest
     /// <summary>
     /// Existing content copied for it's structure
     /// </summary>
+    /// <remarks> Any of the game's items works, e.g. <c>NativeItem.PinkPlort.Find()</c> </remarks>
     public required IdentifiableType Template { get; init; }
 
     /// <summary>
@@ -72,6 +73,12 @@ public record ItemRequest
     /// Identifiable groups the item joins
     /// </summary>
     public IReadOnlyList<string> Groups { get; init; } = Array.Empty<string>();
+
+    /// <summary>
+    /// The item it comes right after in the refinery
+    /// </summary>
+    /// <remarks> Null = sorted by name </remarks>
+    public IdentifiableType? After { get; init; }
 
     /// <summary>
     /// Component changes applied to the item's prefab
@@ -256,6 +263,7 @@ public static class PrismItemCreatorV02
             Groups.Add(item, group);
         
         Groups.CopyGroups(item, request.Template);
+        if (request.After != null) Groups.MoveAfter(item, request.After);
 
         PageArt.Register(item, request.FullArt);
         PrismPediaCreatorV02.CreateFor(item, request.Pedia, request.PediaCategory, request.PediaFactSet);

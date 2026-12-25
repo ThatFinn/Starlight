@@ -94,6 +94,12 @@ public record ToyRequest
     /// </summary>
     /// <remarks> Examples: The vacpack takes hold of one </remarks>
     public ToyActions? ToyActions { get; init; }
+
+    /// <summary>
+    /// The item the toy comes right after in the item groups that hold both
+    /// </summary>
+    /// <remarks> Also its place in the refinery, if a mod makes it storable there; null = after the template </remarks>
+    public IdentifiableType? After { get; init; }
 }
 
 /// <summary>
@@ -130,7 +136,8 @@ public static class PrismToyCreatorV02
             FullArt       = request.FullArt,
             CreateType    = () => ScriptableObject.CreateInstance<ToyDefinition>(),
             Components    = request.Components,
-            Actions       = request.Actions
+            Actions       = request.Actions,
+            After         = request.After
         });
 
         if (created == null) return null;

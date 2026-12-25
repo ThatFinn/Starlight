@@ -106,6 +106,12 @@ public sealed record LiquidRequest
     /// </summary>
     /// <remarks> The remove action runs when a droplet lands </remarks>
     public ItemActions? Actions { get; init; }
+
+    /// <summary>
+    /// The item the liquid comes right after in the item groups that hold both
+    /// </summary>
+    /// <remarks> Also its place in the refinery, if a mod makes it storable there; null = after the template </remarks>
+    public IdentifiableType? After { get; init; }
 }
 
 /// <summary>
@@ -165,6 +171,7 @@ public static class PrismLiquidCreatorV02
             Color        = request.VacColor ?? colors?.Edge,
             Components   = request.Components,
             Actions      = request.Actions,
+            After        = request.After,
             Groups       = new[] { Groups.Names.Liquid },
             CreateType   = () => ScriptableObject.CreateInstance<LiquidDefinition>()
         });

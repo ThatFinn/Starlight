@@ -88,6 +88,12 @@ public sealed record FoodRequest
     public IdentifiableType? Template { get; init; }
 
     /// <summary>
+    /// The item it comes right after in the refinery
+    /// </summary>
+    /// <remarks> Only matters if the <see cref="Template"/> can be stored there, null = sorted by name </remarks>
+    public IdentifiableType? After { get; init; }
+
+    /// <summary>
     /// Whether the food can be planted in a garden
     /// </summary>
     /// <remarks> Only fruit and veggies can grow </remarks>
@@ -183,6 +189,7 @@ public static class PrismFoodCreatorV02
             Color        = request.Color,
             Components   = request.Components,
             Actions      = request.Actions,
+            After        = request.After,
             Groups       = DietGroup(request.Kind) is { } diet
                      ? new[] { Groups.Names.Food, diet }
                      : new[] { Groups.Names.Food }

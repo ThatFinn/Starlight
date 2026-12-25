@@ -622,6 +622,32 @@ public static class Groups
     }
 
     /// <summary>
+    /// Puts every moved type of a list after the one it was moved after
+    /// </summary>
+    internal static void ApplyOrder(Il2CppSystem.Collections.Generic.List<IdentifiableType> types)
+    {
+        foreach (var (pointer, after) in Order)
+        {
+            if (after == null) continue;
+
+            var from = IndexOf(types, pointer);
+            if (from < 0 || IndexOf(types, after.Pointer) < 0) continue;
+
+            var type = types[from];
+            types.RemoveAt(from);
+            types.Insert(IndexOf(types, after.Pointer) + 1, type);
+        }
+    }
+
+    private static int IndexOf(Il2CppSystem.Collections.Generic.List<IdentifiableType> types, IntPtr pointer)
+    {
+        for (var i = 0; i < types.Count; i++)
+            if (types[i] != null && types[i].Pointer == pointer) return i;
+
+        return -1;
+    }
+
+    /// <summary>
     /// The template each copied type came from
     /// </summary>
     private static readonly Dictionary<IntPtr, IntPtr> Templates = new();
