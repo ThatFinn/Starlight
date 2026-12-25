@@ -7,15 +7,15 @@ namespace Starlight.Prism.Data.Native;
 /// </summary>
 public enum NativeVeggie
 {
-    Carrot,
-    Beet,
-    Ginger,
-    Lettuce,
-    Ocaoca,
-    Onion,
-    Parsnip,
-    Tater,
-    Unstable,
+    Carrot = 0,
+    Beet = 1,
+    //Ginger = 2,
+    Lettuce = 3,
+    //Ocaoca = 4,
+    Onion = 5,
+    //Parsnip = 6,
+    Tater = 7,
+    Unstable = 8,
 }
 
 /// <summary>
