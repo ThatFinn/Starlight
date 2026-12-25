@@ -42,8 +42,8 @@ internal static class RadiantBehaviourPatch
         try
         {
             SlimeEvents.ApplyRadiantComponents(radiant);
+            SlimeEvents.StartRadiantTicks(radiant);
             SlimeEvents.NotifyRadiantSpawn(radiant, isNew);
-
         }
         catch (Exception ex)
         {

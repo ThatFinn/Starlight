@@ -72,6 +72,49 @@ internal static class ItemEvents
     }
 
     /// <summary>
+    /// Lets an item's creator change what is about to spawn
+    /// </summary>
+    /// <returns> What they made of it, or null if nobody asked </returns>
+    internal static PreSpawnEvent? BeforeSpawn(IdentifiableType type, Vector3 position)
+    {
+        if (!Registered.TryGetValue(type.Pointer, out var actions) || actions.CustomPreSpawnAction == null) return null;
+
+        var asked = new ItemPreSpawn(type, position) { Spawned = type };
+
+        actions.CustomPreSpawnAction(asked);
+
+        return asked;
+    }
+
+    /// <summary>
+    /// Lets an item's creator prevent that one is vacuumed or add to it
+    /// </summary>
+    /// <returns> What they made of it, or null if nobody asked </returns>
+    internal static ItemPreVacIn? BeforeVacIn(GameObject? vacuumed)
+    {
+        if (Registered.Count == 0) return null;
+        if (!TryGet(vacuumed, out var type, out var actions) || actions.CustomPreVacInAction == null) return null;
+
+        var asked = new ItemPreVacIn(vacuumed!, type);
+
+        actions.CustomPreVacInAction(asked);
+
+        return asked;
+    }
+
+    /// <summary>
+    /// Starts the tick action of an item that has appeared
+    /// </summary>
+    internal static void StartTicks(GameObject? spawned)
+    {
+        if (Registered.Count == 0) return;
+        if (!TryGet(spawned, out var type, out var actions) || actions.CustomTickAction is not { } action) return;
+
+        PrismTicks.Add(spawned!, spawned, type.Pointer, action, actions.RunsOn, actions.TickInterval,
+            elapsed => action(new ItemTick(spawned!, type, elapsed)));
+    }
+
+    /// <summary>
     /// Tells an item's creator that one has been shot out
     /// </summary>
     internal static void NotifyShootOut(GameObject? shot, Vacuumable.LaunchSource source)

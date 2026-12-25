@@ -23,13 +23,39 @@ internal static class ToyEvents
     /// </summary>
     internal static void NotifyHold(GameObject? held)
     {
-        if (Registered.Count == 0 || held == null) return;
+        if (!TryGet(held, out var toy, out var actions)) return;
 
-        var actor = held.GetComponent<IdentifiableActor>();
-        var type = actor == null ? null : actor.identType;
-        var toy = type?.TryCast<ToyDefinition>();
-        if (toy == null || !Registered.TryGetValue(type!.Pointer, out var actions)) return;
+        if (actions.CustomHoldAction != null) PrismSync.Raise(actions.CustomHoldAction, new ToyHold(held!, toy), toy.Pointer);
+    }
 
-        if (actions.CustomHoldAction != null) PrismSync.Raise(actions.CustomHoldAction, new ToyHold(held, toy), type!.Pointer);
+    /// <summary>
+    /// Starts the tick action of a toy that has appeared
+    /// </summary>
+    internal static void StartTicks(GameObject? spawned)
+    {
+        if (!TryGet(spawned, out var toy, out var actions) || actions.CustomTickAction is not { } action) return;
+
+        PrismTicks.Add(spawned!, spawned, toy.Pointer, action, actions.RunsOn, actions.TickInterval,
+            elapsed => action(new ToyTick(spawned!, toy, elapsed)));
+    }
+
+    /// <summary>
+    /// Finds the actions asked for by the toy
+    /// </summary>
+    /// <returns> False if it isn't one that asked for any </returns>
+    private static bool TryGet(GameObject? candidate, out ToyDefinition toy, out ToyActions actions)
+    {
+        toy     = null!;
+        actions = null!;
+
+        if (Registered.Count == 0 || candidate == null) return false;
+
+        var actor = candidate.GetComponent<IdentifiableActor>();
+        var found = actor == null ? null : actor.identType?.TryCast<ToyDefinition>();
+        if (found == null || !Registered.TryGetValue(found.Pointer, out var registered)) return false;
+
+        toy     = found;
+        actions = registered;
+        return true;
     }
 }

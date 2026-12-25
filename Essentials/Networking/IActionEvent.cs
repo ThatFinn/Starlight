@@ -17,6 +17,11 @@ internal interface IActionEvent
 internal interface IGoneEvent : IActionEvent { }
 
 /// <summary>
+/// An event that also names other objects
+/// </summary>
+internal interface IPartialEvent : IActionEvent { }
+
+/// <summary>
 /// An event for an object that is being removed
 /// </summary>
 internal interface IRemoveEvent : IGoneEvent { }

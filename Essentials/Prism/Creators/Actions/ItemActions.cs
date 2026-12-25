@@ -62,6 +62,34 @@ public sealed record ItemRemove(GameObject Item, IdentifiableType Type, string R
     GameObject IActionEvent.Subject => Item;
 }
 
+/// <summary> An item that is in the world. </summary>
+/// <param name="Item"> The item's object. </param>
+/// <param name="Type"> Which item it is. </param>
+/// <param name="DeltaTime"> The seconds since its last tick. </param>
+public sealed record ItemTick(GameObject Item, IdentifiableType Type, float DeltaTime) : ActionEvent;
+
+/// <summary> An item that is about to spawn. </summary>
+/// <param name="Type"> Which item would spawn. </param>
+/// <param name="Position"> Where it will spawn. </param>
+public sealed record ItemPreSpawn(IdentifiableType Type, Vector3 Position) : PreSpawnEvent(Position);
+
+/// <summary> An item that is about to be vacuumed into the player's ammo. </summary>
+/// <param name="Item"> The item's object. </param>
+/// <param name="Type"> Which item it is. </param>
+public sealed record ItemPreVacIn(GameObject Item, IdentifiableType Type) : ActionEvent
+{
+    /// <summary>
+    /// What the player's ammo gets on top of it, as the prefab of a slime or item and how many of it
+    /// </summary>
+    /// <remarks> Only as many as fit </remarks>
+    public Dictionary<GameObject, int> VacuumedObjects { get; } = new();
+
+    /// <summary>
+    /// Whether to keep it from happening
+    /// </summary>
+    public bool Cancel { get; set; }
+}
+
 /// <summary>
 /// What a created item does when something happens to it.
 /// </summary>
@@ -87,9 +115,27 @@ public sealed record ItemActions
     public SyncMode? RunsOn { get; init; }
 
     /// <summary>
+    /// Runs before one of these items is newly spawned, to spawn something else instead, add to it or prevent it
+    /// </summary>
+    /// <remarks>
+    /// Shooting one out of the vac spawns it too, loading a save doesn't;
+    /// Only on the machine it happens on, attributes and <see cref="RunsOn"/> don't matter
+    /// </remarks>
+    public Action<ItemPreSpawn>? CustomPreSpawnAction { get; init; }
+
+    /// <summary>
     /// Runs whenever one of these items appears in the world: newly spawned, or restored from its saved state
     /// </summary>
     public Action<ItemSpawn>? CustomSpawnAction { get; init; }
+
+    /// <summary>
+    /// Runs before one of these items is vacuumed into the player's ammo, to add to it or prevent it
+    /// </summary>
+    /// <remarks>
+    /// Runs on every try, so again and again while the vac pulls on an item it doesn't get, and also when the ammo is full;
+    /// Only on the machine it happens on, attributes and <see cref="RunsOn"/> don't matter
+    /// </remarks>
+    public Action<ItemPreVacIn>? CustomPreVacInAction { get; init; }
 
     /// <summary>
     /// Runs when one of these items is vacuumed into the player's ammo (before it is removed from the world)
@@ -117,4 +163,20 @@ public sealed record ItemActions
     /// </summary>
     /// <remarks> Runs on top of the more specific actions, which report the same removal </remarks>
     public Action<ItemRemove>? CustomRemoveAction { get; init; }
+
+    /// <summary>
+    /// Runs regularly for each of these items in the world, as often as <see cref="TickInterval"/> says
+    /// </summary>
+    /// <remarks>
+    /// Not while the game is paused or the object is inactive;
+    /// In multiplayer every machine ticks by itself, but only what the owner's spawns, removes or pays counts.
+    /// Use <see cref="SyncMode.Owner"/> for behaviour that only one machine should decide
+    /// </remarks>
+    public Action<ItemTick>? CustomTickAction { get; init; }
+
+    /// <summary>
+    /// The seconds between two ticks
+    /// </summary>
+    /// <remarks> 0 = every frame, use more than that whenever it is enough </remarks>
+    public float TickInterval { get; init; }
 }

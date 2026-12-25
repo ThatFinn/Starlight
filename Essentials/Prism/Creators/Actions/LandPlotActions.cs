@@ -16,6 +16,12 @@ public sealed record LandPlotPurchase(LandPlotLocation Location, LandPlot.Id Typ
     GameObject IActionEvent.Subject => Location ? Location.gameObject : null;
 }
 
+/// <summary> A plot that is in the world </summary>
+/// <param name="Plot"> The plot </param>
+/// <param name="Type"> Which kind of plot it is </param>
+/// <param name="DeltaTime"> The seconds since its last tick </param>
+public sealed record LandPlotTick(LandPlot Plot, LandPlot.Id Type, float DeltaTime) : ActionEvent;
+
 /// <summary>
 /// What a plot does
 /// </summary>
@@ -34,10 +40,10 @@ public sealed record LandPlotPurchase(LandPlotLocation Location, LandPlot.Id Typ
 public sealed record LandPlotActions
 {
     /// <summary>
-    /// Where <see cref="CustomPurchaseAction"/> runs in multiplayer,
-    /// if it has no <see cref="MultiplayerSyncAttribute"/> of its own
+    /// Where <see cref="CustomPurchaseAction"/> and <see cref="CustomTickAction"/> run in multiplayer,
+    /// if they have no <see cref="MultiplayerSyncAttribute"/> of their own
     /// </summary>
-    /// <remarks> Null runs it only for the player who bought the plot </remarks>
+    /// <remarks> Null runs the purchase only for the player who bought the plot, and the tick on every machine </remarks>
     public SyncMode? RunsOn { get; init; }
 
     /// <summary>
@@ -55,4 +61,20 @@ public sealed record LandPlotActions
     /// </summary>
     /// <remarks> The other machines may still have the old plot there when it runs on them </remarks>
     public Action<LandPlotPurchase>? CustomPurchaseAction { get; init; }
+
+    /// <summary>
+    /// Runs regularly for each plot of this kind in the world, as often as <see cref="TickInterval"/> says
+    /// </summary>
+    /// <remarks>
+    /// Not while the game is paused or the object is inactive;
+    /// In multiplayer every machine ticks by itself, but only what the owner's spawns, removes or pays counts.
+    /// Use <see cref="SyncMode.Owner"/> for behaviour that only one machine should decide
+    /// </remarks>
+    public Action<LandPlotTick>? CustomTickAction { get; init; }
+
+    /// <summary>
+    /// The seconds between two ticks
+    /// </summary>
+    /// <remarks> 0 = every frame, use more than that whenever it is enough </remarks>
+    public float TickInterval { get; init; }
 }

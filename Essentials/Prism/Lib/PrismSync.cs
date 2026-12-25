@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Reflection;
 using Il2CppMonomiPark.SlimeRancher.Slime;
 using Starlight.Networking;
@@ -32,7 +33,9 @@ internal static class PrismSync
 
         foreach (var property in actions.GetType().GetProperties())
         {
-            if (typeof(Delegate).IsAssignableFrom(property.PropertyType) && property.GetValue(actions) is Delegate action)
+            if (typeof(Delegate).IsAssignableFrom(property.PropertyType)
+                && typeof(IActionEvent).IsAssignableFrom(property.PropertyType.GetGenericArguments().FirstOrDefault())
+                && property.GetValue(actions) is Delegate action)
                 Register(about.Pointer, $"{about.ReferenceId}{(radiant ? " radiant" : string.Empty)} {property.Name}", action, runsOn, radiant);
         }
     }
@@ -67,7 +70,8 @@ internal static class PrismSync
             rule.Call = new SyncedCall(rule.Mode, rule.LeftOut, rule.Without, null, new[] { type }, (_, arguments) => action.DynamicInvoke(arguments))
             {
                 Subject            = value => (value as IActionEvent)?.Subject,
-                RunsWithoutObjects = typeof(IGoneEvent).IsAssignableFrom(type)
+                RunsWithoutObjects = typeof(IGoneEvent).IsAssignableFrom(type),
+                RunsWithSubject    = typeof(IPartialEvent).IsAssignableFrom(type)
             };
 
             if (NetRegistry.Add(rule.Call, $"prism {key}", method.Module.Assembly)) Rules[(about, action, radiant)] = rule;

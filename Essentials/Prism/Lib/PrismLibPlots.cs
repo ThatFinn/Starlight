@@ -232,11 +232,17 @@ internal static class PrismLibPlots
     }
 
     /// <summary>
-    /// Runs the setup action of a created plot once
+    /// Runs the setup action of a created plot once and starts its tick action
     /// </summary>
     internal static void Setup(LandPlot plot)
     {
-        if (!Behaviours.TryGetValue(plot.TypeId, out var behaviour) || behaviour.Actions.CustomSetupAction is not { } action) return;
+        if (!Behaviours.TryGetValue(plot.TypeId, out var behaviour)) return;
+
+        if (behaviour.Actions.CustomTickAction is { } tick)
+            PrismTicks.Add(plot.gameObject, plot.gameObject, behaviour.About, tick, behaviour.Actions.RunsOn, behaviour.Actions.TickInterval,
+                elapsed => tick(new LandPlotTick(plot, plot.TypeId, elapsed)));
+
+        if (behaviour.Actions.CustomSetupAction is not { } action) return;
         if (!SetUp.Add(plot.GetInstanceID())) return;
 
         action(new LandPlotSetup(plot, plot.TypeId));
@@ -436,6 +442,10 @@ internal static class PrismLibPlots
             {
                 LogError($"Prism: The custom apply action of plot upgrade '{CreatedId(upgrade) ?? upgrade.ToString()}' failed", ex);
             }
+
+            if (effect.Actions?.CustomTickAction is { } tick)
+                PrismTicks.Add(plot.gameObject, plot.gameObject, effect.About, tick, effect.Actions.RunsOn, effect.Actions.TickInterval,
+                    elapsed => tick(new PlotUpgradeTick(plot, upgrade, elapsed)));
 
             if (isNew) NotifyPurchase(effect, plot, upgrade);
         }

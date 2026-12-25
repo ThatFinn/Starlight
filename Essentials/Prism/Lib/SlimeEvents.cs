@@ -84,6 +84,18 @@ internal static class SlimeEvents
     }
 
     /// <summary>
+    /// Tells a slime's creator that one is dead and has dropped everything
+    /// </summary>
+    internal static void NotifyDied(GameObject? killed, Damage? damage, GameObject[] dropped)
+    {
+        if (!AnyAction) return;
+
+        Dispatch(killed, actions => actions.CustomPostDeathAction,
+            (definition, isRadiant) => new SlimePostDeath(
+                killed!, definition, killed!.transform.position, isRadiant, damage?.DamageSource, damage?.SourceObject, dropped));
+    }
+
+    /// <summary>
     /// Tells a slime's creator that one has been vacuumed
     /// </summary>
     internal static void NotifyVacIn(GameObject? vacuumed)
@@ -148,12 +160,12 @@ internal static class SlimeEvents
     /// <summary>
     /// Tells a slime's creator that one has produced plorts
     /// </summary>
-    internal static void NotifyProduce(GameObject? producer, IdentifiableType? produced, int count)
+    internal static void NotifyProduce(GameObject? producer, IdentifiableType? produced, int count, GameObject[] objects)
     {
         if (!AnyAction) return;
 
         Dispatch(producer, actions => actions.CustomProduceAction,
-            (definition, isRadiant) => new SlimeProduce(producer!, definition, produced, count, isRadiant));
+            (definition, isRadiant) => new SlimeProduce(producer!, definition, produced, count, isRadiant, objects));
     }
 
     /// <summary>
@@ -206,6 +218,144 @@ internal static class SlimeEvents
     }
 
     /// <summary>
+    /// Lets a slime's creator change what is about to spawn
+    /// </summary>
+    /// <returns> What they made of it, or null if nobody asked </returns>
+    internal static PreSpawnEvent? BeforeSpawn(IdentifiableType type, Vector3 position)
+    {
+        if (Registered.Count == 0 || type.TryCast<SlimeDefinition>() is not { } definition) return null;
+
+        SlimePreSpawn? asked = null;
+
+        foreach (var (_, action) in ActionsOf(definition, actions => actions.CustomPreSpawnAction))
+        {
+            asked ??= new SlimePreSpawn(position) { Definition = definition, Spawned = type };
+
+            action(asked);
+
+            if (asked.Cancel) break;
+        }
+
+        return asked;
+    }
+
+    /// <summary>
+    /// Lets a slime's creator change what it is about to produce
+    /// </summary>
+    /// <returns> What they made of it, or null if nobody asked </returns>
+    internal static SlimePreProduce? BeforeProduce(GameObject? producer, IdentifiableType? produced, int count) =>
+        Ask(producer, actions => actions.CustomPreProduceAction,
+            isRadiant => new SlimePreProduce(producer!, isRadiant) { Produced = produced, Count = count });
+
+    /// <summary>
+    /// Lets a slime's creator change the damage it is about to take
+    /// </summary>
+    /// <returns> What they made of it, or null if nobody asked </returns>
+    internal static SlimePreDamage? BeforeDamage(GameObject? hit, Damage damage) =>
+        Ask(hit, actions => actions.CustomPreDamageAction,
+            isRadiant => new SlimePreDamage(hit!, isRadiant, damage.DamageSource, damage.SourceObject) { Amount = damage.Amount });
+
+    /// <summary>
+    /// Lets a slime's creator prevent its death or add drops to it
+    /// </summary>
+    /// <returns> What they made of it, or null if nobody asked </returns>
+    internal static SlimePreDeath? BeforeDeath(GameObject? killed, Damage? damage) =>
+        Ask(killed, actions => actions.CustomPreDeathAction,
+            isRadiant => new SlimePreDeath(killed!, isRadiant, damage?.DamageSource, damage?.SourceObject));
+
+    /// <summary>
+    /// Lets a slime's creator prevent that it is vacuumed or add to it
+    /// </summary>
+    /// <returns> What they made of it, or null if nobody asked </returns>
+    internal static SlimePreVacIn? BeforeVacIn(GameObject? vacuumed) =>
+        Ask(vacuumed, actions => actions.CustomPreVacInAction, isRadiant => new SlimePreVacIn(vacuumed!, isRadiant));
+
+    /// <summary>
+    /// Runs the actions of a slime for something that is about to happen, until one cancels it
+    /// </summary>
+    /// <returns> The event as the actions left it, or null if there are none </returns>
+    private static TEvent? Ask<TEvent>(GameObject? slime, Func<SlimeActions, Action<TEvent>?> pick, Func<bool, TEvent> make) where TEvent : SlimePreEvent
+    {
+        if (!AnyAction || !TryGetSlime(slime, out var definition, out var radiant, out var isRadiant)) return null;
+
+        TEvent? asked = null;
+
+        foreach (var (_, action) in ActionsOf(definition, pick))
+        {
+            asked ??= make(isRadiant);
+            asked.Definition = definition;
+
+            action(asked);
+
+            if (asked.Cancel) return asked;
+        }
+
+        if (!isRadiant || !TryGetRadiant(radiant!, out var radiantBase, out var radiantActions)) return asked;
+        if (pick(radiantActions) is not { } radiantAction) return asked;
+
+        asked ??= make(true);
+        asked.Definition = radiantBase;
+
+        radiantAction(asked);
+
+        return asked;
+    }
+
+    /// <summary>
+    /// Starts the tick actions of a slime that has appeared
+    /// </summary>
+    internal static void StartTicks(GameObject? spawned)
+    {
+        if (Registered.Count == 0 || !TryGetSlime(spawned, out var definition, out var radiant, out _)) return;
+
+        foreach (var (owner, action) in ActionsOf(definition, actions => actions.CustomTickAction))
+        {
+            var actions = Registered[owner];
+
+            PrismTicks.Add(spawned!, spawned, owner, action, actions.RunsOn, actions.TickInterval,
+                elapsed => action(new SlimeTick(spawned!, definition, radiant != null && radiant.IsRadiant, elapsed)));
+        }
+    }
+
+    /// <summary>
+    /// Starts the tick action of a slime's radiant form, it runs for as long as the slime is radiant
+    /// </summary>
+    internal static void StartRadiantTicks(SlimeRadiant radiant)
+    {
+        if (!TryGetRadiant(radiant, out var radiantBase, out var actions) || actions.CustomTickAction is not { } action) return;
+
+        var slime = radiant.gameObject;
+        var about = radiantBase.Pointer;
+
+        PrismTicks.Add(slime, slime, about, action, actions.RunsOn, actions.TickInterval,
+            elapsed => action(new SlimeTick(slime, radiantBase, true, elapsed)),
+            () => radiant && radiant.IsRadiant && radiant.RadiantBaseType is { } current && current.Pointer == about,
+            radiant: true);
+    }
+
+    /// <summary>
+    /// Finds out which slime an object is
+    /// </summary>
+    /// <returns> False if it isn't a slime </returns>
+    private static bool TryGetSlime(GameObject? slime, out SlimeDefinition definition, out SlimeRadiant? radiant, out bool isRadiant)
+    {
+        definition = null!;
+        radiant    = null;
+        isRadiant  = false;
+
+        if (slime == null) return false;
+
+        var actor = slime.GetComponent<IdentifiableActor>();
+        var found = actor == null ? null : actor.identType?.TryCast<SlimeDefinition>();
+        if (found == null) return false;
+
+        definition = found;
+        radiant    = slime.GetComponent<SlimeRadiant>();
+        isRadiant  = radiant != null && radiant.IsRadiant;
+        return true;
+    }
+
+    /// <summary>
     /// Runs the action a slime's creator gave for an event
     /// </summary>
     private static void Dispatch<TEvent>(
@@ -214,14 +364,7 @@ internal static class SlimeEvents
         Func<SlimeDefinition, bool, TEvent> make,
         bool includeRadiant = true) where TEvent : IActionEvent
     {
-        if (slime == null) return;
-
-        var actor = slime.GetComponent<IdentifiableActor>();
-        var definition = actor == null ? null : actor.identType?.TryCast<SlimeDefinition>();
-        if (definition == null) return;
-
-        var radiant = slime.GetComponent<SlimeRadiant>();
-        var isRadiant = radiant != null && radiant.IsRadiant;
+        if (!TryGetSlime(slime, out var definition, out var radiant, out var isRadiant)) return;
 
         foreach (var (owner, action) in ActionsOf(definition, pick))
             PrismSync.Raise(action, make(definition, isRadiant), owner);
@@ -239,7 +382,7 @@ internal static class SlimeEvents
     /// <remarks> An action given to more than one of them is only listed once </remarks>
     private static List<(IntPtr Owner, Action<TEvent> Action)> ActionsOf<TEvent>(
         SlimeDefinition definition,
-        Func<SlimeActions, Action<TEvent>?> pick) where TEvent : IActionEvent
+        Func<SlimeActions, Action<TEvent>?> pick)
     {
         var found = new List<(IntPtr Owner, Action<TEvent> Action)>();
         if (Registered.Count == 0) return found;

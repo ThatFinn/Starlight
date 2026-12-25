@@ -26,6 +26,11 @@ internal sealed class SyncedCall : NetEntry
     internal bool RunsWithoutObjects { get; init; }
 
     /// <summary>
+    /// Runs it as long as the object it is about is there, any other object that isn't is null then
+    /// </summary>
+    internal bool RunsWithSubject { get; init; }
+
+    /// <summary>
     /// Finds the object something is about, for an argument that isn't one itself
     /// </summary>
     internal Func<object, GameObject> Subject { get; init; } = AsObject;
@@ -104,7 +109,9 @@ internal sealed class SyncedCall : NetEntry
         if (!RunsWithoutObjects)
         {
             if (reader.Unknown && !final) return false;
-            if (reader.Unknown || reader.NotHere) return true;
+
+            if ((reader.Unknown || reader.NotHere)
+                && !(RunsWithSubject && arguments.Any(argument => argument != null && Subject(argument)))) return true;
         }
 
         var session = Multiplayer.Session;

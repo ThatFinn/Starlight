@@ -129,18 +129,26 @@ Actions = new SlimeActions
 
 Without any of that, an action runs wherever the game has it happen:
 
-| Action                                                     | Where, without an attribute                                                            |
-|------------------------------------------------------------|----------------------------------------------------------------------------------------|
-| Eat, produce, damage, death, hold, vac in, shoot out, sell | Where it happened. **What it spawns or pays is shared, so this is often all you need** |
-| Spawn                                                      | On every machine, each with its own copy. `IsNew` is only true where it was spawned    |
-| Remove                                                     | On every machine, as each one removes its own copy                                     |
-| Plot set up                                                | On every machine, also for whoever joins later. Needs no attribute and ignores them    |
-| Plot bought                                                | Only for the player who bought it                                                      |
-| Plot upgrade applied                                       | On every machine, also for whoever joins later. Needs no attribute and ignores them    |
-| Plot upgrade bought                                        | Only for the player who bought it                                                      |
+| Action                                                            | Where, without an attribute                                                            |
+|-------------------------------------------------------------------|----------------------------------------------------------------------------------------|
+| Eat, produce, damage, (post) death, hold, vac in, shoot out, sell | Where it happened. **What it spawns or pays is shared, so this is often all you need** |
+| Spawn                                                             | On every machine, each with its own copy. `IsNew` is only true where it was spawned    |
+| Remove                                                            | On every machine, as each one removes its own copy                                     |
+| Plot set up                                                       | On every machine, also for whoever joins later. Needs no attribute and ignores them    |
+| Plot bought                                                       | Only for the player who bought it                                                      |
+| Plot upgrade applied                                              | On every machine, also for whoever joins later. Needs no attribute and ignores them    |
+| Plot upgrade bought                                               | Only for the player who bought it                                                      |
+| Tick                                                              | On every machine, but only the owner's spawns, removals and payments count             |
+| Pre spawn, produce, damage, death, vac in and burst               | Where it is about to happen. Needs no attribute and ignores them                       |
 
 With `[MultiplayerSync]` each of them runs exactly once on every machine, and `IsNew` is true for everyone.
 With `[MultiplayerSkip]` it only runs where it really happened.
+
+Ticks are never sent: every machine ticks by itself, and the attributes only say which ones do.
+For behaviour that one machine should decide, such as moving a slime or calling a synced method,
+use `[MultiplayerSync(SyncMode.Owner)]`.
+
+`ProducedObjects` of the produce action has a `null` for each plort that isn't there on the other machines.
 
 For death, vac in, burst and remove, the object may be gone already on the other machines and is `null` there.
 

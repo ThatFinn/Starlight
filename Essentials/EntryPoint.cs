@@ -980,6 +980,9 @@ public class StarlightEntryPoint : MelonMod
         }
         catch (Exception e) { LogError(e); }
 
+        try { Prism.Lib.PrismTicks.Update(); }
+        catch (Exception e) { LogError(e); }
+
         foreach (var expansion in ExpansionV01S)
             try { expansion.OnUpdate(); }
             catch (Exception e) { LogError(e); }

@@ -17,6 +17,12 @@ public sealed record PlotUpgradePurchase(LandPlot Plot, LandPlot.Upgrade Upgrade
     GameObject IActionEvent.Subject => Plot ? Plot.gameObject : null;
 }
 
+/// <summary> A plot in the world that has an upgrade </summary>
+/// <param name="Plot"> The plot that has it </param>
+/// <param name="Upgrade"> Which upgrade it is </param>
+/// <param name="DeltaTime"> The seconds since its last tick </param>
+public sealed record PlotUpgradeTick(LandPlot Plot, LandPlot.Upgrade Upgrade, float DeltaTime) : ActionEvent;
+
 /// <summary>
 /// What a plot upgrade does
 /// </summary>
@@ -35,10 +41,10 @@ public sealed record PlotUpgradePurchase(LandPlot Plot, LandPlot.Upgrade Upgrade
 public sealed record PlotUpgradeActions
 {
     /// <summary>
-    /// Where <see cref="CustomPurchaseAction"/> runs in multiplayer,
-    /// if it has no <see cref="MultiplayerSyncAttribute"/> of its own
+    /// Where <see cref="CustomPurchaseAction"/> and <see cref="CustomTickAction"/> run in multiplayer,
+    /// if they have no <see cref="MultiplayerSyncAttribute"/> of their own
     /// </summary>
-    /// <remarks> Null runs it only for the player who bought the upgrade </remarks>
+    /// <remarks> Null runs the purchase only for the player who bought the upgrade, and the tick on every machine </remarks>
     public SyncMode? RunsOn { get; init; }
 
     /// <summary>
@@ -54,4 +60,20 @@ public sealed record PlotUpgradeActions
     /// Runs once when the upgrade is bought, after <see cref="CustomApplyAction"/>
     /// </summary>
     public Action<PlotUpgradePurchase>? CustomPurchaseAction { get; init; }
+
+    /// <summary>
+    /// Runs regularly for each plot that has the upgrade, as often as <see cref="TickInterval"/> says
+    /// </summary>
+    /// <remarks>
+    /// Not while the game is paused or the object is inactive;
+    /// In multiplayer every machine ticks by itself, but only what the owner's spawns, removes or pays counts.
+    /// Use <see cref="SyncMode.Owner"/> for behaviour that only one machine should decide
+    /// </remarks>
+    public Action<PlotUpgradeTick>? CustomTickAction { get; init; }
+
+    /// <summary>
+    /// The seconds between two ticks
+    /// </summary>
+    /// <remarks> 0 = every frame, use more than that whenever it is enough </remarks>
+    public float TickInterval { get; init; }
 }
