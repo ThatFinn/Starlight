@@ -173,6 +173,15 @@ cmd.gadget.successallunlock,"Successfully unlocked the blueprint for everything!
 cmd.gadget.errorlock,"The blueprint for $1 is already locked!","Der Bauplan für $1 kann nicht entzogen werden, weil du ihn nicht besitzt!"
 cmd.gadget.errorunlock,"The blueprint for $1 is already unlocked!","Der Bauplan für $1 kann nicht gegeben werden, weil du ihn bereits besitzt!"
 cmd.gadget.description,"Gives/Removes/Unlocks/Gets gadgets","Verwaltet Gadgets!"
+cmd.refinery.description,"Adds/Removes/Sets/Gets items in the refinery","Verwaltet die Items in der Raffinerie!"
+cmd.refinery.successadd,"Successfully added $1 $2 to the refinery!","Es wurde(n) erfolgreich $1 $2 zur Raffinerie hinzugefügt!"
+cmd.refinery.successalladd,"Successfully added $1 of every item to the refinery!","Es wurde(n) erfolgreich $1 von jedem Item zur Raffinerie hinzugefügt!"
+cmd.refinery.successremove,"Successfully removed $1 $2 from the refinery!","Es wurde(n) erfolgreich $1 $2 aus der Raffinerie entfernt!"
+cmd.refinery.successallremove,"Successfully removed $1 of every item from the refinery!","Es wurde(n) erfolgreich $1 von jedem Item aus der Raffinerie entfernt!"
+cmd.refinery.successset,"Successfully set $1 to $2 in the refinery!","In der Raffinerie ist/sind nun $2 $1!"
+cmd.refinery.successallset,"Successfully set every item in the refinery to $1!","In der Raffinerie ist/sind nun $1 von jedem Item!"
+cmd.refinery.successget,"There are $1 $2 in the refinery!","In der Raffinerie ist/sind $1 $2!"
+cmd.refinery.notrefineryitem,"$1 can't be stored in the refinery!","$1 kann nicht in der Raffinerie gelagert werden!"
 cmd.blueprint.description,"Adds/Removes/Sets/Gets blueprints","Verwaltet Baupläne!"
 cmd.blueprint.successadd,"Successfully added the blueprint for $1!","Du besitzt nun den Bauplan für $1!"
 cmd.blueprint.successalladd,"Successfully added every blueprint!","Du besitzt nun alle Baupläne!"
@@ -367,6 +376,9 @@ cmd.player.size.edit,"The new size of the player is $1!","Der Spielergröße ist
 cmd.player.gravity.show,"The current gravity level of the player is $1","Der Gravitationswert vom Spieler ist gerade '$1'"
 cmd.player.gravity.edit,"The new gravity level of the player is $1!","Der Gravitationswert vom Spieler ist nun '$1'"
 cmd.gordo.description,"Changes a few gordo related things","Verändert paar Sachen zu Gordos"
+cmd.gordo.spawn.success,"Successfully spawned a $1!","Es wurde erfolgreich '$1' vor dir erschafft!"
+cmd.gordo.spawn.notvalid,"'$1' is not a valid gordo!","'$1' ist kein gültiger Gordo!"
+cmd.gordo.spawn.failed,"The $1 can't be spawned here!","'$1' kann hier nicht erschaffen werden!"
 cmd.gordo.size.edit,"The $1 gordo's size is now $2!",Die Größe des Gordos '$1' ist nun '$2'!
 cmd.gordo.size.show,"The $1 gordo's size is currently $2",Die Größe des Gordos '$1' ist gerade '$2'
 cmd.gordo.eat.edit,"The $1 gordo's eating count is now $2!",Der Gordo hat jetzt insgesamt '$1' Essen gegessen!
