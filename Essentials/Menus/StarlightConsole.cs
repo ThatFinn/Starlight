@@ -269,13 +269,12 @@ public class StarlightConsole : StarlightMenu
 
         if (_selectedAutoComplete > _autoCompleteContent.childCount - 1)
             _selectedAutoComplete = 0;
+
+        var oldRows = _autoCompleteContent.childCount;
         _autoCompleteContent.DestroyAllChildren();
         if (string.IsNullOrWhiteSpace(text))
         {
-            ExecuteInTicks((() =>
-            {
-                _autoCompleteScrollView.SetActive(_autoCompleteContent.childCount != 0);
-            }), 1);
+            _autoCompleteScrollView.SetActive(false);
             return;
         }
 
@@ -375,7 +374,7 @@ public class StarlightConsole : StarlightMenu
             }
         }
 
-        _autoCompleteScrollView.SetActive(_autoCompleteContent.childCount != 0);
+        _autoCompleteScrollView.SetActive(_autoCompleteContent.childCount > oldRows);
 
         ExecuteInTicks(ScrollToSelected, 1);
     }
@@ -427,6 +426,7 @@ public class StarlightConsole : StarlightMenu
                 Execute();
 
         if (LKey.UpArrow.OnKeyDown()) HistoryBack();
+        else if (LKey.DownArrow.OnKeyDown()) HistoryForward();
 
         HandlePad();
 
