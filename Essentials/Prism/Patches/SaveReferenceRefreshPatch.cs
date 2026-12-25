@@ -20,6 +20,7 @@ internal static class SaveReferenceRefreshPatch
 
             PrismMusicCreatorV02.Refresh();
             PrismVacPaletteCreatorV02.Refresh();
+            PrismUpgradeComponentCreatorV02.Refresh();
         }
         catch (Exception ex)
         {

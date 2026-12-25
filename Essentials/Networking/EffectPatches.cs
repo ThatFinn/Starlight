@@ -22,6 +22,7 @@ internal static class EffectPatches
         Patch(harmony, AccessTools.Method(typeof(AmmoSlotManager), nameof(AmmoSlotManager.MaybeAddToAnySlot)), nameof(BeforeInventory));
         Patch(harmony, AccessTools.Method(typeof(AmmoSlotManager), nameof(AmmoSlotManager.MaybeAddToSpecificSlot)), nameof(BeforeInventory));
         Patch(harmony, AccessTools.Method(typeof(AmmoSlotManager), nameof(AmmoSlotManager.Decrement), new[] { typeof(int), typeof(int) }), nameof(BeforeInventory));
+        Patch(harmony, AccessTools.Method(typeof(UpgradeComponentsModel), nameof(UpgradeComponentsModel.GainComponent)), nameof(BeforeInventory));
     }
 
     private static void Patch(HarmonyLib.Harmony harmony, MethodBase method, string before)

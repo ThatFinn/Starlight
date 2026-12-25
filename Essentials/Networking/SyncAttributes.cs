@@ -53,7 +53,7 @@ public enum GameEffects
     Currency = 1 << 2,
 
     /// <summary>
-    /// Adding to and taking from inventories, the vacpack's as well as a silo's
+    /// Adding to and taking from inventories, the vacpack's as well as a silo's and getting upgrade components
     /// </summary>
     Inventory = 1 << 3,
 
