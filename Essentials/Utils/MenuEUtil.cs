@@ -6,6 +6,7 @@ using Starlight.Enums;
 using Starlight.Managers;
 using Starlight.Storage;
 using Starlight.UI;
+using UnityEngine.EventSystems;
 
 namespace Starlight.Utils;
 
@@ -32,7 +33,7 @@ public static class MenuEUtil
             var ident = GetOpenMenu().GetMenuIdentifier();
             if (string.IsNullOrEmpty(ident.saveKey)) return;
             if (StarlightSaveManager.data.fonts.TryAdd(ident.saveKey, ident.defaultFont)) StarlightSaveManager.Save();
-             dataFont = StarlightSaveManager.data.fonts[ident.saveKey];
+            dataFont = StarlightSaveManager.data.fonts[ident.saveKey];
         } catch { }
 
         TMP_FontAsset fontAsset = null;
@@ -64,7 +65,6 @@ public static class MenuEUtil
         if (fontAsset != null) menu.ApplyFont(fontAsset);
     }
 
-    
     internal static GameObject GetMenuRootObject(this Type type)
     {
         try
@@ -140,7 +140,6 @@ public static class MenuEUtil
         return StarlightMenuTheme.None;
     }
     
-    
     internal static void DoMenuActions(this MenuActions[] actions) => DoMenuActions(actions.ToList());
     internal static void DoMenuActions(this List<MenuActions> actions)
     {
@@ -161,7 +160,6 @@ public static class MenuEUtil
 
     }
     
-    
     public static List<StarlightMenuTheme> GetValidThemes(string menuSaveKey)
     {
         if (ValidThemes.ContainsKey(menuSaveKey.ToLower()))
@@ -169,9 +167,14 @@ public static class MenuEUtil
         return new List<StarlightMenuTheme>();
     }
 
-
-
-    public static bool isAnyPopUpOpen => OpenPopUps.Count != 0;
+    public static bool isAnyPopUpOpen
+    {
+        get
+        {
+            OpenPopUps.RemoveAll(popUp => popUp == null || !popUp);
+            return OpenPopUps.Count != 0;
+        }
+    }
     public static bool isAnyMenuOpen
     {
         get
@@ -187,6 +190,48 @@ public static class MenuEUtil
             return false;
         }
     }
+    private static int closeUIFrame = -1;
+
+    /// <summary>
+    /// Handles escape or back for the open menu
+    /// </summary>
+    internal static void PressCloseUI()
+    {
+        if (closeUIFrame == Time.frameCount) return;
+
+        closeUIFrame = Time.frameCount;
+
+        if (StarlightKeybindManager.Capturing != null)
+        {
+            StarlightKeybindManager.CancelCapture();
+            return;
+        }
+
+        var menu = GetOpenMenu();
+
+        if (menu == null) return;
+
+        if (isAnyPopUpOpen)
+        {
+            menu.OnCloseUIPressed();
+            return;
+        }
+
+        var selected = EventSystem.current ? EventSystem.current.currentSelectedGameObject : null;
+        var field = selected ? selected.GetComponent<TMP_InputField>() : null;
+
+        if (field != null && field.isFocused && selected.transform.IsChildOf(menu.transform))
+        {
+            field.DeactivateInputField();
+            SteamEUtil.CloseKeyboard();
+            return;
+        }
+
+        if (StarlightControllerManager.PressBack(menu.transform)) return;
+
+        menu.OnCloseUIPressed();
+    }
+
     public static void CloseOpenPopUps()
     {
         try
@@ -200,12 +245,21 @@ public static class MenuEUtil
                 }
             }
         } catch { }
+
+        OpenPopUps.Clear();
     }
     public static void CloseOpenMenu()
     {
-        var menu = GetOpenMenu();
-        if(menu)
-            menu.Close();
+        try
+        {
+            var menu = GetOpenMenu();
+            if(menu)
+                menu.Close();
+        }
+        catch (Exception e)
+        {
+            LogError(e);
+        }
     }
     public static StarlightMenu GetOpenMenu()
     {
@@ -217,9 +271,6 @@ public static class MenuEUtil
         }
         return null;
     }
-    
-    
-    
     
     private static Sprite _whitePillBg;
     private static Texture2D _whitePillBgTex;
@@ -268,5 +319,4 @@ public static class MenuEUtil
             return _whitePillBgTex;
         }
     }
-    
 }

@@ -1,6 +1,3 @@
-using Il2CppInterop.Runtime.InteropTypes.Arrays;
-using Starlight.Components;
-using Starlight.Prism.Data;
 using Starlight.Prism.Lib;
 using Starlight.Prism.Patches;
 using Starlight.Prism.Wrappers;
@@ -8,6 +5,7 @@ using UnityEngine.Localization;
 
 namespace Starlight.Prism.Creators;
 
+[System.Obsolete("PrismGordoCreatorV01 does not work after version 1.3.0, use the V02 creators instead")]
 public class PrismGordoCreatorV01
 {
     private PrismGordo _createdGordo;
@@ -39,7 +37,6 @@ public class PrismGordoCreatorV01
         if (Localized==null) return false;
         return true;
     }
-
 
     private static IdentifiableType baseType = null;
     
@@ -86,7 +83,7 @@ public class PrismGordoCreatorV01
         var meshRenderer = gordo.GetObjectRecursively<SkinnedMeshRenderer>("slime_gordo");
         var i = 0;
         meshRenderer.material = Object.Instantiate(baseMaterial);
-        meshRenderer.materials = new List<Material>() { 
+        meshRenderer.materials = new List<Material>() {
             meshRenderer.material,
             Object.Instantiate(faceComp.BlinkEyes),
             Object.Instantiate(faceComp.HappyMouth) }.ToArray();
@@ -101,10 +98,7 @@ public class PrismGordoCreatorV01
         gameContext.LookupDirector._gordoDict.Add(gordoType, gordo);
         gameContext.LookupDirector._gordoEntries.items.Add(gordo);
         
-        
-        
         var gordoSlime = new PrismGordo(gordoType, false);
-        
         
         _createdGordo = gordoSlime;
         PrismShortcuts.PrismGordos.Add(gordoType.ReferenceId,gordoSlime);

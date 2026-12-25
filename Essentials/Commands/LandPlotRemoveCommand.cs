@@ -16,7 +16,7 @@ internal class LandPlotRemoveCommand : StarlightCommand
                 if (inGame)
                 {
                     var plots = new List<string>();
-                    foreach (var pair in StarlightSaveManager.inGameData.CustomPlots) 
+                    foreach (var pair in StarlightSaveManager.inGameData.CustomPlots)
                         if(pair.Key.StartsWith("starlightown."))
                             plots.Add(pair.Key.Substring("starlightown.".Length));
                     return plots;
@@ -32,9 +32,9 @@ internal class LandPlotRemoveCommand : StarlightCommand
         if (!args.IsBetween(0,1)) return SendUsage();
         if (!inGame) return SendLoadASaveFirst();
 
-        if (args==null)
+        if (args == null || args.Length == 0)
         {
-            Camera cam = MiscEUtil.GetActiveCamera(); if (!cam) return SendNoCamera(); 
+            Camera cam = MiscEUtil.GetActiveCamera(); if (!cam) return SendNoCamera();
             if (Physics.Raycast(new Ray(cam.transform.position, cam.transform.forward), out var hit,Mathf.Infinity,MiscEUtil.defaultMask))
             {
                 var obj = hit.transform.gameObject;

@@ -1,4 +1,5 @@
 using Starlight.Storage;
+using Starlight.Networking;
 
 namespace Starlight.Utils;
 
@@ -21,33 +22,39 @@ public static class InventoryEUtil
 
     public static void AddSlotItemCount(int slotIndex, int additionalCount, bool allowOverflow = false)
     {
+        if (Multiplayer.Skips(GameEffects.Inventory)) return;
         var slot = sceneContext.PlayerState.Ammo.Slots[slotIndex];
         if (!slot.Id) return;
         var newCount = slot.Count + additionalCount;
-        if(!allowOverflow && newCount > slot.MaxCount) newCount = slot.MaxCount; 
+        if(!allowOverflow && newCount > slot.MaxCount) newCount = slot.MaxCount;
         if(newCount <= 0) slot.Clear();
         else slot.Count = newCount;
     }
     public static void RemoveSlotItemCount(int slotIndex, int removeCount, bool allowOverflow = false)
     {
+        if (Multiplayer.Skips(GameEffects.Inventory)) return;
         var slot = sceneContext.PlayerState.Ammo.Slots[slotIndex];
         if (!slot.Id) return;
         var newCount = slot.Count - removeCount;
-        if(!allowOverflow && newCount > slot.MaxCount) newCount = slot.MaxCount; 
+        if(!allowOverflow && newCount > slot.MaxCount) newCount = slot.MaxCount;
         if(newCount <= 0) slot.Clear();
         else slot.Count = newCount;
     }
     
     public static void SetSlotItemCount(int slotIndex, int newCount, bool allowOverflow = false)
     {
+        if (Multiplayer.Skips(GameEffects.Inventory)) return;
         var slot = sceneContext.PlayerState.Ammo.Slots[slotIndex];
         if (!slot.Id) return;
         var _newCount = newCount;
-        if(!allowOverflow && _newCount > slot.MaxCount) _newCount = slot.MaxCount; 
+        if(!allowOverflow && _newCount > slot.MaxCount) _newCount = slot.MaxCount;
         if(_newCount <= 0) slot.Clear();
         else slot.Count = _newCount;
     }
-    public static void ClearSlot(int slotIndex) => sceneContext.PlayerState.Ammo.Slots[slotIndex].Clear();
+    public static void ClearSlot(int slotIndex)
+    {
+        if (!Multiplayer.Skips(GameEffects.Inventory)) sceneContext.PlayerState.Ammo.Slots[slotIndex].Clear();
+    }
     public static int GetSlotItemCount(int slotIndex) => sceneContext.PlayerState.Ammo.GetSlotCount(slotIndex);
     public static int GetSlotMaxItemCount(int slotIndex) => sceneContext.PlayerState.Ammo.GetSlotMaxCount(slotIndex);
     public static int GetSlotItemSpaceLeft(int slotIndex) => sceneContext.PlayerState.Ammo.GetSlotMaxCount(slotIndex)-sceneContext.PlayerState.Ammo.GetSlotCount(slotIndex);
@@ -114,11 +121,9 @@ public static class InventoryEUtil
         
     }
     
-    
     public static int GetStarlightSlotItemPossibleSlot(StarlightSlotItemInfo info)
     {
         if (info == null || !info.IdentifiableType) return -1;
-        var isSlime = SlimeDefinition.IsSlimeDefinition(info.IdentifiableType);
 
         var slotID = -1;
         var i = -1;
@@ -129,7 +134,7 @@ public static class InventoryEUtil
             if (!slot.Id) continue;
             if (slot.Id.ReferenceId != info.IdentifiableType.ReferenceId) continue;
             dynamic dynamicSlot = slot;
-            if(SupportRadiant.HasFlag()&&isSlime)
+            if(SupportRadiant.HasFlag())
                 if (dynamicSlot.Radiant != info.IsRadiant) continue;
             slotID = i;
             break;
@@ -150,7 +155,4 @@ public static class InventoryEUtil
 
         return slotID;
     }
-    
-    
-    
 }

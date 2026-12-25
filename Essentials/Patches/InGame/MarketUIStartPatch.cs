@@ -3,10 +3,11 @@ using Il2CppMonomiPark.SlimeRancher.UI;
 
 namespace Starlight.Patches.InGame;
 
-[HarmonyPriority(-99999999),HarmonyPatch(typeof(MarketUI), nameof(MarketUI.Start))]
+[HarmonyPatch(typeof(MarketUI), nameof(MarketUI.Start))]
 internal static class MarketUIStartPatch
 {
     public static MarketUI instance;
+    [HarmonyPriority(-99999999)]
     public static void Prefix(MarketUI __instance)
     {
         instance = __instance;
@@ -15,6 +16,7 @@ internal static class MarketUIStartPatch
             __instance._config._plorts = __instance._config._plorts.Take(34).ToArray();
         } catch { }
     }
+    [HarmonyPriority(-99999999)]
     internal static void Postfix(MarketUI __instance)
     {
         try

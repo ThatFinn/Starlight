@@ -1,4 +1,3 @@
-using Starlight.Prism.Data;
 using Starlight.Prism.Data.Native;
 using UnityEngine.Localization;
 
@@ -26,7 +25,6 @@ public class PrismPlort
     public Color32 GetVacColor() => IdentifiableType.color;
     public GameObject GetPrefab() => IdentifiableType.prefab;
     public bool GetIsNative() => _isNative;
-    
     
     public void SetIcon(Sprite newIcon)
     {

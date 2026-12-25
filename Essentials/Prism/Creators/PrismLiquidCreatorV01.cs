@@ -1,5 +1,4 @@
 using Il2CppMonomiPark.SlimeRancher;
-using Starlight.Prism.Data;
 using Starlight.Prism.Data.Native;
 using Starlight.Prism.Lib;
 using Starlight.Prism.Wrappers;
@@ -7,6 +6,7 @@ using UnityEngine.Localization;
 
 namespace Starlight.Prism.Creators;
 
+[System.Obsolete("PrismLiquidCreatorV01 does not work after version 1.3.0, use the V02 creators instead")]
 public class PrismLiquidCreatorV01
 {
     private PrismLiquid _createdLiquid;
@@ -18,7 +18,6 @@ public class PrismLiquidCreatorV01
 
     public Color VacColor = new Color(0.2f,0.5f,0.6f,255);
     public GameObject CustomBasePrefab = null;
-
 
     public GameObject CustomVacFailFxPrefab = null;
     public GameObject CustomVacInFxPrefab = null;

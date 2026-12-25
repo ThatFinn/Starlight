@@ -7,13 +7,64 @@ namespace Starlight;
 
 public static class ContextShortcuts
 {
-    internal static GameObject PrefabHolder;
+    private static GameObject? _prefabHolder;
+    
+    internal static GameObject PrefabHolder
+    {
+        get
+        {
+            if (_prefabHolder) return _prefabHolder!;
+
+            _prefabHolder = Get<GameObject>("StarlightPrefabHolder");
+            if (_prefabHolder) return _prefabHolder!;
+
+            _prefabHolder = new GameObject("StarlightPrefabHolder");
+            _prefabHolder.SetActive(false);
+            Object.DontDestroyOnLoad(_prefabHolder);
+            return _prefabHolder;
+        }
+    }
     public static SystemContext systemContext => SystemContext.Instance;
     public static GameContext gameContext => GameContext.Instance;
     public static SceneContext sceneContext => SceneContext.Instance;
     internal static Damage _killDamage;
     public static Damage killDamage => _killDamage;
     public static AutoSaveDirector autoSaveDirector => gameContext.AutoSaveDirector;
+    
+    public static LookupDirector lookupDirector => gameContext.LookupDirector;
+    
+    public static SlimeDefinitions slimeDefinitions => gameContext.SlimeDefinitions;
+
+    private static SlimeAppearanceDirector? _appearanceDirector;
+    
+    public static SlimeAppearanceDirector? appearanceDirector
+    {
+        get
+        {
+            if (_appearanceDirector != null) return _appearanceDirector;
+
+            _appearanceDirector = Get<SlimeAppearanceDirector>("MainSlimeAppearanceDirector") ?? GetAny<SlimeAppearanceDirector>();
+            return _appearanceDirector;
+        }
+    }
+    
+    public static bool IsGameReady
+    {
+        get
+        {
+            try
+            {
+                return gameContext != null
+                    && autoSaveDirector != null
+                    && autoSaveDirector._configuration != null
+                    && lookupDirector != null;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+    }
 
     public static void Log(string txt) => MelonLogger.Msg(txt);
     public static void Log(object obj) => MelonLogger.Msg(obj);
@@ -24,11 +75,9 @@ public static class ContextShortcuts
     public static void LogError(string txt,params object[] args) => MelonLogger.Error(txt, args);
     public static void LogBigError(string nameSection,string txt) => MelonLogger.BigError(nameSection,txt);
 
-    
     public static void LogWarning(string txt) => MelonLogger.Warning(txt);
     public static void LogWarning(object obj) => MelonLogger.Warning(obj);
     public static void LogWarning(string txt, params object[] args) => MelonLogger.Warning(txt, args);
-    
     
     public static void StartCoroutine(IEnumerator routine) => MelonCoroutines.Start(routine);
     public static void StopCoroutine(object coroutineToken) => MelonCoroutines.Stop(coroutineToken);
@@ -53,7 +102,7 @@ public static class ContextShortcuts
         {
             if (min > 0) return false;
         }
-        else 
+        else
         {
             if (list.Length < min) return false;
             if(max!=-1) if (list.Length > max) return false;
@@ -61,7 +110,6 @@ public static class ContextShortcuts
 
         return true;
     }
-
 
     public static string mlVersion
     {
@@ -89,7 +137,7 @@ public static class ContextShortcuts
                             if (string.IsNullOrWhiteSpace(split[0])) StarlightEntryPoint.MelonVersion = split[2].Split("v")[1].Split(" ")[0];
                             else StarlightEntryPoint.MelonVersion = split[1].Split("v")[1].Split(" ")[0];
                         }
-                            
+                        
                     }
                     catch { StarlightEntryPoint.MelonVersion = "unknown"; }
                 }

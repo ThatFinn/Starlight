@@ -71,8 +71,10 @@ public abstract class StarlightMenu : MonoBehaviour
     {
     }
 
-    [HideFromIl2Cpp] protected FontTheme currentFontTheme => StarlightSaveManager.data.fonts[this.GetMenuIdentifier().saveKey].GetFontTheme(); 
-    [HideFromIl2Cpp] protected UITheme currentTheme => StarlightSaveManager.data.themes[this.GetMenuIdentifier().saveKey].GetTheme(); 
+    protected internal virtual bool controllerNavigation => openActions.Contains(MenuActions.OverrideInput);
+
+    [HideFromIl2Cpp] protected FontTheme currentFontTheme => StarlightSaveManager.data.fonts[this.GetMenuIdentifier().saveKey].GetFontTheme();
+    [HideFromIl2Cpp] protected UITheme currentTheme => StarlightSaveManager.data.themes[this.GetMenuIdentifier().saveKey].GetTheme();
     public virtual void ApplyFont(TMP_FontAsset font)
     {
         foreach (var text in gameObject.GetAllChildrenOfType<TMP_Text>())
@@ -108,7 +110,7 @@ public abstract class StarlightMenu : MonoBehaviour
                     try { StarlightCommandManager.RegisterCommand(new MenuVisibilityCommands.ToggleCommand(identifier, this, inGameOnly)); }
                     catch (Exception e) { error=true; LogError(e); }
 
-                    try { StarlightCommandManager.RegisterCommand(new MenuVisibilityCommands.CloseCommand(identifier, this, inGameOnly)); } 
+                    try { StarlightCommandManager.RegisterCommand(new MenuVisibilityCommands.CloseCommand(identifier, this, inGameOnly)); }
                     catch (Exception e) { error=true; LogError(e); }
                 }
             }
@@ -169,16 +171,21 @@ public abstract class StarlightMenu : MonoBehaviour
     }
 
     private bool _closing;
+
+    private bool _wantsOpen;
+
     public new void Close()
     {
         _closing = true;
+        _wantsOpen = false;
         if (_changedOpenState) return;
         if (_inActive) return;
         if (!isOpen) return;
         MenuEUtil.MenuBlock.SetActive(false);
         gameObject.SetActive(false);
         _changedOpenState = true;
-        foreach (StarlightPopUp popUp in MenuEUtil.OpenPopUps) popUp.Close();
+        foreach (StarlightPopUp popUp in MenuEUtil.OpenPopUps.ToArray())
+            if (popUp) popUp.Close();
         (StarlightEntryPoint.Menus[this]["closeActions"] as List<MenuActions>).DoMenuActions();
         try
         {
@@ -237,7 +244,9 @@ public abstract class StarlightMenu : MonoBehaviour
         MenuEUtil.MenuBlock.SetActive(true);
         gameObject.SetActive(true);
         _changedOpenState = true;
-        ExecuteInTicks((() => { gameObject.SetActive(true);}), 1);
+        _wantsOpen = true;
+
+        ExecuteInTicks((() => { if (_wantsOpen) gameObject.SetActive(true); }), 1);
         (StarlightEntryPoint.Menus[this]["openActions"] as List<MenuActions>).DoMenuActions();
         try { OnOpen(); }catch (Exception e) { LogError(e); }
         foreach (var pair in ToTranslate) pair.Key.text = (Tr(pair.Value));
@@ -254,14 +263,16 @@ public abstract class StarlightMenu : MonoBehaviour
 
     protected readonly Dictionary<TextMeshProUGUI, string> ToTranslate = new ();
 
-
-    protected Sprite whitePillBg => MenuEUtil.whitePillBg; 
+    protected Sprite whitePillBg => MenuEUtil.whitePillBg;
     protected Texture2D whitePillBgTex => MenuEUtil.whitePillBgTex;
-    
+
+    public virtual void OnThemeChange()
+    {
+        
+    }
     
     /// <summary>
     /// Gets executed once GameContext loads. In Postfix of the Start method
     /// </summary>
     public virtual void AfterGameContext(GameContext gameContext) { }
 }
-

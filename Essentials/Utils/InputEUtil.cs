@@ -1,5 +1,7 @@
-using Starlight.Components;
+﻿using Starlight.Components;
 using Starlight.Enums;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 
 namespace Starlight.Utils;
 
@@ -31,7 +33,6 @@ public static class InputEUtil
         return LKeyInputAcquirer.Instance.OnKey(multiKey);
     }
     
-    
     /// <summary>
     /// Returns true the **first frame** when the keycode become pressed
     /// </summary>
@@ -57,9 +58,6 @@ public static class InputEUtil
         return LKeyInputAcquirer.Instance.OnKeyDown(multiKey);
     }
 
-    
-    
-    
     /// <summary>
     /// Returns true the **first frame** when the keycode is released it was pressed
     /// </summary>
@@ -85,8 +83,6 @@ public static class InputEUtil
         return LKeyInputAcquirer.Instance.OnKeyUp(multiKey);
     }
     
-    
-
     internal static bool TryConvertEventToKey(Event e, out LKey key)
     {
         key = LKey.None;
@@ -243,8 +239,8 @@ public static class InputEUtil
 
                 // Hiragana
                 // The fallback font doesnt support it
-                
-                 /*
+                    
+                /*
                 case 'あ': key = LKey.あ; return true; case 'い': key = LKey.い; return true;
                 case 'う': key = LKey.う; return true; case 'え': key = LKey.え; return true;
                 case 'お': key = LKey.お; return true; case 'か': key = LKey.か; return true;
@@ -269,7 +265,7 @@ public static class InputEUtil
                 case 'ろ': key = LKey.ろ; return true; case 'わ': key = LKey.わ; return true;
                 case 'を': key = LKey.を; return true; case 'ん': key = LKey.ん; return true;
                 */
-                
+                    
             }
         }
 
@@ -341,6 +337,45 @@ public static class InputEUtil
         return false;
     }
     
+    /// <summary>
+    /// Returns true if mouse button is currently pressed
+    /// </summary>
+    public static bool OnMouse(this MouseButton button)
+    {
+        if (!KeyCodeInputAcquirer.Instance) return false;
+        return KeyCodeInputAcquirer.Instance.OnMouse((int)button);
+    }
+    
+    /// <summary>
+    /// Returns true if mouse button was pressed this frame
+    /// </summary>
+    public static bool OnMouseDown(this MouseButton button)
+    {
+        if (!KeyCodeInputAcquirer.Instance) return false;
+        return KeyCodeInputAcquirer.Instance.OnMouseDown((int)button);
+    }
+    
+    /// <summary>
+    /// Returns true if mouse button was released this frame
+    /// </summary>
+    public static bool OnMouseUp(this MouseButton button)
+    {
+        if (!KeyCodeInputAcquirer.Instance) return false;
+        return KeyCodeInputAcquirer.Instance.OnMouseUp((int)button);
+    }
+    
+    /// <summary>
+    /// Returns true if key is currently pressed
+    /// </summary>
+    public static bool OnKey(this Key key) => key.ToKeyCode().OnKey();
+    
+    /// <summary>
+    /// Returns true if key was pressed this frame
+    /// </summary>
+    public static bool OnKeyDown(this Key key) => key.ToKeyCode().OnKeyDown();
+    
+    /// <summary>
+    /// Returns true if key was released this frame
+    /// </summary>
+    public static bool OnKeyUp(this Key key) => key.ToKeyCode().OnKeyUp();
 }
-
-            

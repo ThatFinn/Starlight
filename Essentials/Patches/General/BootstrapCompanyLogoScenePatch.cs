@@ -1,8 +1,7 @@
-using Il2CppMonomiPark.SlimeRancher.UI;
+﻿using Il2CppMonomiPark.SlimeRancher.UI;
 using UnityEngine.UI;
 
 namespace Starlight.Patches.General;
-
 
 [HarmonyPatch(typeof(BootstrapCompanyLogoScene), nameof(BootstrapCompanyLogoScene.Start))]
 internal static class BootstrapCompanyLogoScenePatch
@@ -11,7 +10,7 @@ internal static class BootstrapCompanyLogoScenePatch
     {
         GameObject obj = new GameObject("MLIcon", typeof(RectTransform).IL2CPPTypeof(), typeof(Image).IL2CPPTypeof());
         Image img = obj.GetComponent<Image>();
-        img.sprite = ConvertEUtil.BytesToTexture2D(EncodedAssets.MelonIcon.RawAssetBytes).CopyWithoutMipmaps().Texture2DToSprite();
+        img.sprite = EmbeddedResourceEUtil.LoadSprite("Assets.mlIcon.png").CopyWithoutMipmaps();//ConvertEUtil.BytesToTexture2D(EncodedAssets.MelonIcon.RawAssetBytes).CopyWithoutMipmaps().Texture2DToSprite();
         img.preserveAspect = true;
         var rt = obj.GetComponent<RectTransform>();
         rt.SetParent(__instance.transform, false);
@@ -22,5 +21,4 @@ internal static class BootstrapCompanyLogoScenePatch
 
         obj.transform.SetParent(__instance.companyLogo.gameObject.GetComponent<RectTransform>(), true);
     }
-
 }

@@ -13,8 +13,7 @@ using QualityLevel = Il2CppMonomiPark.ScriptedValue.QualityLevel;
 
 namespace Starlight.Buttons;
 
-// Make it public on release
-internal class CustomOptionsButtonValues : CustomAbstractOptionsButton
+public class CustomOptionsButtonValues : CustomAbstractOptionsButton
 {
     public LocalizedString label;
     public LocalizedString detailsText;
@@ -83,9 +82,6 @@ internal class CustomOptionsButtonValues : CustomAbstractOptionsButton
         return instance;
     }
 
-    
-    
-    
     public CustomOptionsButtonValues(LocalizedString label, Action<int> onModify, params LocalizedString[] values)
     {
         this.label = label;
@@ -113,7 +109,7 @@ internal class CustomOptionsButtonValues : CustomAbstractOptionsButton
     public CustomOptionsButtonValues(
         LocalizedString label, LocalizedString detailsText,
         int defaultValueIndex, bool applyImmediately,
-        bool wrapAround, bool requireConfirmation, Action<int> onModify, 
+        bool wrapAround, bool requireConfirmation, Action<int> onModify,
         params LocalizedString[] values)
     {
         this.saveid = saveid;
@@ -130,7 +126,7 @@ internal class CustomOptionsButtonValues : CustomAbstractOptionsButton
     public CustomOptionsButtonValues(
         LocalizedString label, LocalizedString detailsText,
         string saveid, int defaultValueIndex, bool applyImmediately,
-        bool wrapAround, bool requireConfirmation, Action<int> onModify, 
+        bool wrapAround, bool requireConfirmation, Action<int> onModify,
         params LocalizedString[] values)
     {
         this.saveid = saveid;
@@ -162,5 +158,4 @@ internal class CustomOptionsButtonValues : CustomAbstractOptionsButton
         this.Type = type;
         this.values = values;
     }
-    
 }

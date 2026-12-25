@@ -1,7 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
 using MelonLoader;
-using Starlight.Menus;
 
 namespace Starlight.Managers;
 
@@ -23,16 +22,17 @@ public static class StarlightLogManager
     /// </summary>
     public static event Action<string> OnSendError;
     static MelonLogger.Instance mlog;
+    static int mainThread;
+    static readonly System.Collections.Concurrent.ConcurrentQueue<Action> Waiting = new();
     const string logName = "Starlight-Console";
     internal static void Start()
     {
         mlog = new MelonLogger.Instance(logName);
+        mainThread = Environment.CurrentManagedThreadId;
         MelonLogger.MsgDrawingCallbackHandler += (c1, c2, s1, s2) => { if (StarlightEntryPoint.mLLogToStarlightLog) SendMessage($"[{s1}]: {s2}", false); };
         MelonLogger.ErrorCallbackHandler += (s, s1) => { if (StarlightEntryPoint.mLLogToStarlightLog) SendError($"[{s}]: {s1}", false); };
         MelonLogger.WarningCallbackHandler += (s, s1) => { if (StarlightEntryPoint.mLLogToStarlightLog) SendWarning($"[{s}]: {s}", false); };
     }
-    
-    
     
     /// <summary>
     /// Display a message in the console
@@ -45,9 +45,8 @@ public static class StarlightLogManager
     {
         if (HideMessage(message)) return;
         if (doMLLog&&(message.Contains("\n") || internal_logMLForSingleLine)) mlog.Msg(message);
-        OnSendMessage?.Invoke(message);
+        Raise(() => OnSendMessage?.Invoke(message));
     }
-    
     
     /// <summary>
     /// Display an error in the log
@@ -60,7 +59,7 @@ public static class StarlightLogManager
     {
         if (HideMessage(message)) return;
         if (doMLLog&&(message.Contains("\n") || internal_logMLForSingleLine)) mlog.Error(message);
-        OnSendError?.Invoke(message);
+        Raise(() => OnSendError?.Invoke(message));
     }
 
     /// <summary>
@@ -74,10 +73,8 @@ public static class StarlightLogManager
     {
         if (HideMessage(message)) return;
         if (doMLLog&&(message.Contains("\n") || internal_logMLForSingleLine)) mlog.Warning(message);
-        OnSendWarning?.Invoke(message);
+        Raise(() => OnSendWarning?.Invoke(message));
     }
-    
-    
     
     /// <summary>
     /// Displays a message box
@@ -103,8 +100,19 @@ public static class StarlightLogManager
         MessageBox(IntPtr.Zero, message, title, 0);
     }
 
-    
-    
+    static void Raise(Action raise)
+    {
+        if (Environment.CurrentManagedThreadId == mainThread) raise();
+        else Waiting.Enqueue(raise);
+    }
+
+    internal static void RaiseWaiting()
+    {
+        while (Waiting.TryDequeue(out var raise))
+            try { raise(); }
+            catch { }
+    }
+
     static bool HideMessage(string message)
     {
         if (string.IsNullOrEmpty(message)) return true;

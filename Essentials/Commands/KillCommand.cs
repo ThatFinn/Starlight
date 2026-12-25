@@ -1,4 +1,7 @@
 ﻿using Il2CppMonomiPark.SlimeRancher.Damage;
+using Il2CppMonomiPark.SlimeRancher.DataModel;
+using Il2CppMonomiPark.SlimeRancher.Drone;
+using Il2CppMonomiPark.SlimeRancher.Slime;
 using Il2CppMonomiPark.SlimeRancher.World;
 
 namespace Starlight.Commands;
@@ -29,8 +32,17 @@ internal class KillCommand : StarlightCommand
         bool didAThing = false;
         if (gameObject.GetComponentInParent<Gadget>())
         {
-            gameObject.GetComponentInParent<Gadget>().DestroyGadget();;
+            gameObject.GetComponentInParent<Gadget>().DestroyGadget();
             didAThing = true;
+        }
+        else if (gameObject.GetComponentInParent<ComponentAcqDrone>())
+        {
+            gameObject.GetComponentInParent<ComponentAcqDrone>().DeSpawn();
+            didAThing = true;
+        }
+        else if (gameObject.GetComponentInParent<TarrGrowthController>())
+        {
+            didAThing = KillGrowth(gameObject.GetComponentInParent<TarrGrowthController>());
         }
         else if (gameObject.GetComponent<Identifiable>())
         {
@@ -56,4 +68,40 @@ internal class KillCommand : StarlightCommand
         return didAThing;
     }
 
+    internal static bool KillGrowth(TarrGrowthController growth)
+    {
+        if (!growth || !growth.gameObject.scene.IsValid() || !growth.gameObject.activeInHierarchy) return false;
+
+        ForgetGrowth(growth);
+
+        if (!growth._cellDirector || !BossFightController.Instance)
+        {
+            Object.Destroy(growth.gameObject);
+            return true;
+        }
+
+        if (growth._eatenCount <= 0) return true;
+
+        growth.SetEatenCount(0);
+        if (growth._grapple) growth._grapple.ForceBreak();
+        growth.StartCoroutine(growth.ReachedTarget(false));
+        return true;
+    }
+
+    internal static void ForgetGrowth(TarrGrowthController growth)
+    {
+        if (!growth || !sceneContext || sceneContext.GameModel == null) return;
+
+        IdentifiableModel saved = null;
+        foreach (var entry in sceneContext.GameModel.identifiables)
+        {
+            var body = entry.Value?.TryCast<ActorModel>()?.transform;
+            if (!body || body.Pointer != growth.transform.Pointer) continue;
+
+            saved = entry.Value;
+            break;
+        }
+
+        if (saved != null) sceneContext.GameModel.DestroyIdentifiableModel(saved);
+    }
 }

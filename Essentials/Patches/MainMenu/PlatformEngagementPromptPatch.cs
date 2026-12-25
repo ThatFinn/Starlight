@@ -1,39 +1,55 @@
 using System.Collections;
+using Il2CppMonomiPark.SlimeRancher.UI;
 using Il2CppMonomiPark.SlimeRancher.UI.MainMenu;
 using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.Utilities;
 
 namespace Starlight.Patches.MainMenu;
 
-[HarmonyPatch(typeof(PlatformEngagementPrompt), nameof(PlatformEngagementPrompt.Start))]
 internal static class PlatformEngagementPromptPatch
 {
-    private static bool _hasRegistered = false;
-    internal static void Postfix(PlatformEngagementPrompt __instance)
+    [HarmonyPatch(typeof(PlatformEngagementPrompt), nameof(PlatformEngagementPrompt.Start))]
+    internal static class StartPatch
     {
-        __instance.EngagementPromptTextUI.SetActive(false);
-        __instance.OnInteract(new InputAction.CallbackContext());
-        __instance.StartupClick = null;
-        _hasRegistered = false;
-        InputSystem.onAnyButtonPress.CallOnce(
-            (System.Action<InputControl>)((ee) =>
-            {
-                if(_hasRegistered) return;
-                _hasRegistered = true;
-                ExecuteInTicks(() =>
-                {
-                    if (StarlightEntryPoint.MainMenuLoaded)
-                        GetAnyInScene<MainMenuLandingRootUI>()?.Awake();
-                }, 1);
-                
-            }));
-        if(ForceLoadMainMenu.HasFlag())
-            StartCoroutine(Load(__instance));
+        internal static void Postfix(PlatformEngagementPrompt __instance)
+        {
+            if (ForceLoadMainMenu.HasFlag()) StartCoroutine(Load(__instance));
+        }
+
+        private static IEnumerator Load(PlatformEngagementPrompt prompt)
+        {
+            yield return new WaitForSecondsRealtime(5f);
+
+            if (prompt && prompt.gameObject.activeInHierarchy) prompt.LoadSceneGroup();
+        }
     }
-    
-    static IEnumerator Load(PlatformEngagementPrompt __instance)
+
+    [HarmonyPatch(typeof(PlatformEngagementPrompt), nameof(PlatformEngagementPrompt.Onloaded))]
+    internal static class OnloadedPatch
     {
-        yield return new WaitForSecondsRealtime(5f);
-        __instance.LoadSceneGroup();
+        internal static void Postfix(PlatformEngagementPrompt __instance)
+        {
+            if (__instance.EngagementPromptTextUI) __instance.EngagementPromptTextUI.SetActive(false);
+            if (__instance.InteractionPrompt) __instance.InteractionPrompt.SetActive(false);
+
+            __instance.StartupClick = null;
+
+            ExecuteInTicks(() =>
+            {
+                try { AnswerLogo(); }
+                catch (Exception e) { LogError(e); }
+
+                if (__instance) __instance.OnInteract(new InputAction.CallbackContext());
+            }, 1);
+        }
+
+        private static void AnswerLogo()
+        {
+            var logo = Object.FindObjectOfType<CompanyLogoScene>(true);
+
+            if (!logo || !logo.EventSystem || !logo.EventSystem.activeSelf) return;
+
+            if (logo.isActiveAndEnabled) logo.OnInteract(new InputAction.CallbackContext());
+            else logo.EventSystem.SetActive(false);
+        }
     }
 }

@@ -7,6 +7,7 @@ public class PanelUIBlueprintV01 : UIBlueprint
     public Sprite Sprite;
     public UIColor Color = UIColor.Secondary;
     public Color? CustomColor = null;
+    public bool PreserveAspect = false;
     public PanelUIBlueprintV01()
     {
     }
@@ -15,5 +16,6 @@ public class PanelUIBlueprintV01 : UIBlueprint
         var image = obj.AddComponent<Image>();
         image.color = CustomColor ?? theme.GetColor(Color);
         image.sprite = Sprite;
+        image.preserveAspect = PreserveAspect;
     }
 }

@@ -27,7 +27,7 @@ public static class UnityEUtil
         for (int i = 0; i < obj.childCount; i++)
             children.Add(obj.GetChild(i));
         return children;
-    }   
+    }
     public static List<GameObject> GetChildren(this GameObject obj)
     {
         var children = new List<GameObject>();
@@ -37,14 +37,14 @@ public static class UnityEUtil
     }
     public static void DestroyAllChildren(this Transform obj)
     {
-        for (int i = 0; i < obj.childCount; i++) 
+        for (int i = 0; i < obj.childCount; i++)
             Object.Destroy(obj.GetChild(i).gameObject);
     }
 
     public static void DestroyAllChildren(this GameObject obj) => obj.transform.DestroyAllChildren();
     public static void DestroyImmediateAllChildren(this Transform obj)
     {
-        for (int i = 0; i < obj.childCount; i++) 
+        for (int i = 0; i < obj.childCount; i++)
             Object.DestroyImmediate(obj.GetChild(i).gameObject);
     }
 
@@ -84,6 +84,7 @@ public static class UnityEUtil
     
     public static T? Get<T>(string name) where T : Object => Resources.FindObjectsOfTypeAll<T>().FirstOrDefault(x => x.name == name);
     public static T? GetAny<T>() where T : Object => Resources.FindObjectsOfTypeAll<T>().FirstOrDefault();
+    public static T? GetOrAny<T>(string preferredName) where T : Object => Get<T>(preferredName) ?? GetAny<T>();
     public static List<T> GetAll<T>() where T : Object => Resources.FindObjectsOfTypeAll<T>().ToList();
     public static List<T> GetAll<T>(string name) where T : Object => Resources.FindObjectsOfTypeAll<T>().Where(x => x.name == name).ToList();
     
@@ -120,8 +121,6 @@ public static class UnityEUtil
         else if (x.TryCast<GameObject>()) obj = x.TryCast<GameObject>();
         return obj && obj.name == name && obj.scene.IsValid() && obj.scene.isLoaded;
     }).ToList();
-    
-    
     
     public static T AddComponent<T>(this Component obj) where T : Component => obj.gameObject.AddComponent<T>();
     public static T AddComponent<T>(this Transform obj) where T : Component => obj.gameObject.AddComponent<T>();
@@ -163,7 +162,6 @@ public static class UnityEUtil
         copy.name = name;
         copy.transform.parent = PrefabHolder.transform;
 
-        
         return copy;
     }
     public static GameObject CreatePrefab(GameObject obj)
@@ -173,7 +171,6 @@ public static class UnityEUtil
         
         copy.transform.parent = PrefabHolder.transform;
 
-        
         return copy;
     }
 }

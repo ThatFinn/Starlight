@@ -1,4 +1,3 @@
-using Il2CppSystem.Linq;
 using UnityEngine.Localization;
 
 namespace Starlight.Prism.Wrappers;
@@ -28,7 +27,7 @@ public class PrismSlime
     
     public SlimeAppearance GetSlimeAppearanceRadiant() => SlimeDefinition.GetRadiantAppearance();
 
-    public SlimeAppearance TryGetSlimeAppearanceRadiant() 
+    public SlimeAppearance TryGetSlimeAppearanceRadiant()
     {
         try
         {

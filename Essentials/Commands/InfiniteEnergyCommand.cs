@@ -23,7 +23,7 @@ internal class InfiniteEnergyCommand : StarlightCommand
         if (!inGame) return SendLoadASaveFirst();
 
         bool shouldDisableThrusterHeight = false;
-        if (args != null) if (!TryParseBool(args[0], out shouldDisableThrusterHeight)) return false;
+        if (args != null && args.Length != 0) if (!TryParseBool(args[0], out shouldDisableThrusterHeight)) return false;
 
         if (StarlightSaveManager.inGameData.InfiniteEnergyActive)
         {
@@ -69,7 +69,7 @@ internal class InfiniteEnergyCommand : StarlightCommand
     {
         try
         {
-            if (inGame && !StarlightCounterGateManager.srleActive && StarlightSaveManager.inGameData.InfiniteEnergyActive) 
+            if (inGame && !StarlightCounterGateManager.srleActive && StarlightSaveManager.inGameData.InfiniteEnergyActive)
                 sceneContext.PlayerState.SetEnergy(int.MaxValue);
         }
         catch { }
@@ -87,7 +87,6 @@ internal class InfiniteEnergyCommand : StarlightCommand
         },1);
     }
     
-
     private static float _normalEnergy = 100;
     private static float _normalHoverHeight = 0;
     private static float _normalMaxUpwardThrustForce = 0;

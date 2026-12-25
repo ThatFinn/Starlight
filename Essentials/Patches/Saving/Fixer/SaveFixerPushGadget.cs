@@ -1,10 +1,8 @@
 using Il2CppMonomiPark.SlimeRancher;
 using Il2CppMonomiPark.SlimeRancher.DataModel;
-using Il2CppMonomiPark.SlimeRancher.Persist;
 
 namespace Starlight.Patches.Saving.Fixer;
 
-[HarmonyPriority(-99999999)]
 [HarmonyPatch(typeof(GameModelPushHelpers), nameof(GameModelPushHelpers.PushGadget))]
 internal static class SaveFixerPushGadget
 {
@@ -14,11 +12,12 @@ internal static class SaveFixerPushGadget
         catch (Exception e) { return true; }
         return false;
     }
+    [HarmonyPriority(-99999999)]
     internal static bool Prefix(GameModel gameModel, ref dynamic gadget, ILoadReferenceTranslation loadReferenceTranslation)
     {
         if (!StarlightEntryPoint.disableFixSaves)
             try
-            { 
+            {
                 if(NeedsRemoving(gadget.TypeId,loadReferenceTranslation)) return false;
             }
             catch (Exception e)
@@ -28,5 +27,4 @@ internal static class SaveFixerPushGadget
             }
         return true;
     }
-	
 }

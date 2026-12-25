@@ -7,7 +7,7 @@ namespace Starlight.Managers;
 
 public static class StarlightCommandManager
 {
-    internal static Dictionary<string, StarlightCommand> Commands = new();
+    internal static Dictionary<string, StarlightCommand> Commands = new(StringComparer.OrdinalIgnoreCase);
     internal static void Start()
     {
         SetupCommands();
@@ -62,23 +62,28 @@ public static class StarlightCommandManager
     /// <param name="key">The key to be checked</param>
     /// <returns>bool</returns>
     public static bool IsKeyBoundToCommand(LKey key) => StarlightSaveManager.data.keyBinds.ContainsKey(key);
-    
-    
+
+    private static bool _executedStartup;
     internal static void OnSceneWasLoaded(int buildIndex, string sceneName)
     {
         switch (sceneName)
         {
             case "StandaloneEngagementPrompt": foreach (var pair in Commands) try { pair.Value.OnStandaloneEngagementPromptLoad(); } catch (Exception e) { LogError(e); } break;
             case "PlayerCore": foreach (var pair in Commands) try { pair.Value.OnPlayerCoreLoad(); } catch (Exception e) { LogError(e); } break;
-            case "UICore": 
-                foreach (var pair in Commands) try { pair.Value.OnUICoreLoad(); } catch (Exception e) { LogError(e); } 
-                if (!string.IsNullOrEmpty(StarlightEntryPoint.onSaveLoadCommand)) 
+            case "UICore":
+                foreach (var pair in Commands) try { pair.Value.OnUICoreLoad(); } catch (Exception e) { LogError(e); }
+                if (!string.IsNullOrEmpty(StarlightEntryPoint.onSaveLoadCommand))
                     ExecuteByString(StarlightEntryPoint.onSaveLoadCommand);
                 break;
             case "MainMenuUI":
                 foreach (var pair in Commands) try { pair.Value.OnMainMenuUILoad(); } catch (Exception e) { LogError(e); }
-                if (!string.IsNullOrEmpty(StarlightEntryPoint.onMainMenuLoadCommand)) 
+                if (!string.IsNullOrEmpty(StarlightEntryPoint.onMainMenuLoadCommand))
                     ExecuteByString(StarlightEntryPoint.onMainMenuLoadCommand);
+                if (!_executedStartup&&!string.IsNullOrEmpty(StarlightEntryPoint.onStartupCommand))
+                {
+                    _executedStartup = true;
+                    ExecuteByString(StarlightEntryPoint.onStartupCommand);
+                }
                 break;
             case "LoadScene": foreach (var pair in Commands) try { pair.Value.OnLoadSceneLoad(); } catch (Exception e) { LogError(e); } break;
         }
@@ -133,7 +138,7 @@ public static class StarlightCommandManager
             try { expansion.OnLoadCommands(); }
             catch (Exception e) { LogError(e); }
         StarlightCallEventManager.ExecuteStandard(CallEvent.OnLoadCommands);
-                
+        
     }
     /// <summary>
     /// Registers a command to be used in the console<br />
@@ -162,7 +167,7 @@ public static class StarlightCommandManager
         {
             return pair1.Key.CompareTo(pair2.Key);
         });
-        Commands = myList.ToDictionary(x => x.Key, x => x.Value);
+        Commands = myList.ToDictionary(x => x.Key, x => x.Value, StringComparer.OrdinalIgnoreCase);
         return true;
     }
 
@@ -229,7 +234,7 @@ public static class StarlightCommandManager
         return false;
     }
 
-    public static readonly Dictionary<string, List<Action<string[]>>> CommandAddons = new();
+    public static readonly Dictionary<string, List<Action<string[]>>> CommandAddons = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Registers a command addon
@@ -242,6 +247,25 @@ public static class StarlightCommandManager
             list.Add(action);
         else
             CommandAddons.Add(command, new List<Action<string[]>> { action });
+    }
+    
+    /// <summary>
+    /// Gives every argument proper case-sensitivity
+    /// </summary>
+    /// <param name="command"> The command whose autocomplete options are used </param>
+    /// <param name="args"> The arguments, changed in place </param>
+    static void MatchArgumentCase(StarlightCommand command, string[] args)
+    {
+        for (int i = 0; i < args.Length; i++)
+        {
+            List<string> options;
+            try { options = command.GetAutoComplete(i, args.Take(i + 1).ToArray()); }
+            catch { continue; }
+            if (options == null || options.Contains(args[i])) continue;
+
+            var matches = options.Where(option => string.Equals(option, args[i], StringComparison.OrdinalIgnoreCase)).Distinct().ToList();
+            if (matches.Count == 1) args[i] = matches[0];
+        }
     }
     
     /// <summary>
@@ -281,7 +305,7 @@ public static class StarlightCommandManager
                     {
                         var openMenu = MenuEUtil.GetOpenMenu();
                         if (openMenu != null)
-                        {   
+                        {
                             Type openMenuType = openMenu.GetType();
                             foreach (var type in Commands[cmd].execWhileMenuOpen)
                                 if(openMenuType==type)
@@ -302,8 +326,7 @@ public static class StarlightCommandManager
                         split.RemoveAt(split.Count - 1);
                         if (canPlay)
                         {
-                            string[] args = null;
-                            if (split.Count != 0) args = split.ToArray();
+                            string[] args = split.ToArray();
                             var command = Commands[cmd];
                             if (command.type.HasFlag(CommandType.Cheat) && StarlightCounterGateManager.disableCheats)
                             {
@@ -312,6 +335,7 @@ public static class StarlightCommandManager
                             else
                             {
                                 command.silent = silent;
+                                MatchArgumentCase(command, args);
                                 try { successful = command.Execute(args); } catch (Exception e) { LogError($"Error in command execution!\n{e}"); }
 
                                 try
@@ -321,7 +345,7 @@ public static class StarlightCommandManager
                                             action(args);
                                 }
                                 catch (Exception e) { LogError($"Error in command extension execution!\n{e}"); }
-                            
+                                
                                 command.silent = false;
                             }
                         }
@@ -336,13 +360,13 @@ public static class StarlightCommandManager
                         else
                         {
                             command.silent = silent;
-                            try { successful = command.Execute(null); } catch (Exception e) { LogError($"Error in command execution!\n{e}"); }
+                            try { successful = command.Execute([]); } catch (Exception e) { LogError($"Error in command execution!\n{e}"); }
 
                             try
                             {
                                 if (CommandAddons.TryGetValue(cmd, out List<Action<string[]>> list))
                                     foreach (var action in list)
-                                        action(null);
+                                        action([]);
                             }
                             catch (Exception e) { LogError($"Error in command extension execution!\n{e}"); }
                             
@@ -357,9 +381,5 @@ public static class StarlightCommandManager
                         StarlightLogManager.SendError(Tr("cmd.unknowncommand"));
             }
         }
-
     }
-
-
-
 }

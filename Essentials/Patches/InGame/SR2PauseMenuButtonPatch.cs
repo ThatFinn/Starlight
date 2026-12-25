@@ -1,6 +1,6 @@
 ﻿using System;
-using Il2CppMonomiPark.SlimeRancher.Script.UI.Pause;
 using Il2CppMonomiPark.SlimeRancher.UI;
+using Il2CppMonomiPark.SlimeRancher.UI.Framework.CommonControls;
 using Il2CppMonomiPark.SlimeRancher.UI.Pause;
 using Starlight.Buttons;
 using Starlight.Buttons.Definitions;
@@ -71,8 +71,26 @@ internal static class SR2PauseMenuButtonPatch
             pauseItemModelList.items = items;
             try { pauseMenuRoot._pauseItemModelList=pauseItemModelList; } catch { }
             try { pauseMenuRoot.pauseItemModelList=pauseItemModelList; } catch { }
+
+            AddMissingButtons(__instance, items.Count);
         }
         catch (Exception e) { LogError(e);}
         SafeLock = false;
+    }
+
+    private static void AddMissingButtons(PauseMenuRoot root, int needed)
+    {
+        var list = root.GetComponentInChildren<StaticItemsDataListView>(true);
+
+        if (!list) return;
+
+        var existing = list.GetComponentsInChildren<PauseMenuButton>(true);
+
+        if (existing.Length == 0) return;
+
+        var template = existing[existing.Length - 1].gameObject;
+
+        for (var i = existing.Length; i < needed; i++)
+            Object.Instantiate(template, list.transform).name = $"Button ({i})";
     }
 }

@@ -5,6 +5,7 @@ using Starlight.Enums.Features;
 using Starlight.Enums.Sounds;
 using Starlight.Managers;
 using Starlight.Storage;
+using Starlight.UI;
 using UnityEngine.UI;
 
 namespace Starlight.Menus;
@@ -97,35 +98,26 @@ public class StarlightThemeMenu : StarlightMenu
                             contentRec.GetChild(i).GetComponent<Image>().color = contentRec.GetChild(i) == button.transform ? Color.green : Color.red;
                     StarlightSaveManager.data.themes[identifier.saveKey] = theme;
                     StarlightSaveManager.Save();
+                    try { identifier.GetMenu().OnThemeChange(); } catch (Exception e) { LogError(e); }
                 }));
+                
+                var uiTheme = UITheme.GetTheme(theme);
+
                 var texture = new Texture2D(3, 1, TextureFormat.RGBA32, false)
-                { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
-                switch (theme)
                 {
-                    case StarlightMenuTheme.Starlight: if (true) {
-                            if(ColorUtility.TryParseHtmlString("#303846FF", out var pixel0)) texture.SetPixel(0,0,pixel0);
-                            if(ColorUtility.TryParseHtmlString("#2C6EC8FF", out var pixel1)) texture.SetPixel(1,0,pixel1);
-                            if(ColorUtility.TryParseHtmlString("#1B1B1DFF", out var pixel2)) texture.SetPixel(2,0,pixel2);
-                    } break;
-                    case StarlightMenuTheme.Black: if (true) {
-                            if(ColorUtility.TryParseHtmlString("#000000", out var pixel0)) texture.SetPixel(0,0,pixel0);
-                            if(ColorUtility.TryParseHtmlString("#000000", out var pixel1)) texture.SetPixel(1,0,pixel1);
-                            if(ColorUtility.TryParseHtmlString("#000000", out var pixel2)) texture.SetPixel(2,0,pixel2);
-                    } break;
-                    case StarlightMenuTheme.Melon: if (true) {
-                        if(ColorUtility.TryParseHtmlString("#303846FF", out var pixel0)) texture.SetPixel(0,0,pixel0);
-                        texture.SetPixel(1,0,new Color(0.1098f, 0.5314f, 0.2157f, 1f));
-                        if(ColorUtility.TryParseHtmlString("#1B1B1DFF", out var pixel2)) texture.SetPixel(2,0,pixel2);
-                    } break;
-                    default: if (true) {
-                        if(ColorUtility.TryParseHtmlString("#F0E1C8FF", out var pixel0)) texture.SetPixel(0,0,pixel0);
-                        if(ColorUtility.TryParseHtmlString("#D2B394FF", out var pixel1)) texture.SetPixel(1,0,pixel1);
-                        if(ColorUtility.TryParseHtmlString("#FFFFFFFF", out var pixel2)) texture.SetPixel(2,0,pixel2);
-                    } break;
-                }
+                    filterMode = FilterMode.Point,
+                    wrapMode = TextureWrapMode.Clamp
+                };
+
+                texture.SetPixel(0, 0, Opaque(uiTheme.PrimaryColor));
+                texture.SetPixel(1, 0, Opaque(uiTheme.AccentColor));
+                texture.SetPixel(2, 0, Opaque(uiTheme.SecondaryColor));
 
                 texture.Apply();
-                button.transform.GetChild(0).GetComponent<Image>().sprite = texture.Texture2DToSprite();
+
+                button.transform.GetChild(0).GetComponent<Image>().sprite =
+                    texture.Texture2DToSprite();
+
                 if (StarlightSaveManager.data.themes.TryGetValue(identifier.saveKey, out var dataTheme))
                 {
                     if (dataTheme == theme)
@@ -134,6 +126,14 @@ public class StarlightThemeMenu : StarlightMenu
             }
         }
     }
+
+    private static Color Opaque(Color color)
+    {
+        var result = Color.Lerp(Color.gray, color, color.a);
+        result.a = 1f;
+        return result;
+    }
+
     protected override void OnLateAwake()
     {
         _entryTemplate = transform.GetObjectRecursively<GameObject>("ThemeSelectorEntryRec");
@@ -155,5 +155,4 @@ public class StarlightThemeMenu : StarlightMenu
         
         Close();
     }
-
 }

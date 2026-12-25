@@ -3,7 +3,6 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using Il2CppMonomiPark.SlimeRancher.Pedia;
 using Il2CppMonomiPark.SlimeRancher.UI;
-using Starlight.Prism.Data;
 using Starlight.Prism.Data.Market;
 using Starlight.Prism.Data.Native;
 using Starlight.Prism.Lib;
@@ -21,7 +20,6 @@ public static class PrismShortcuts
     internal static readonly Dictionary<PlortEntry, bool> MarketPlortEntries = new ();
     internal static readonly List<IdentifiableType> RemoveMarketPlortEntries = new ();
     internal static readonly List<SystemAction> CreateLargoActions = new ();
-    
     
     internal static readonly Dictionary<IdentifiableTypeGroup, PrismIdentifiableTypeGroup> PrismIdentifiableTypeGroups = new ();
     internal static readonly Dictionary<string, PrismBaseSlime> PrismBaseSlimes = new ();
@@ -48,17 +46,7 @@ public static class PrismShortcuts
     internal static LocalizedString EmptyTranslation;
     internal static Sprite UnavailableIcon;
     
-    
-    private static SlimeAppearanceDirector _mainAppearanceDirector;
-
-    public static SlimeAppearanceDirector mainAppearanceDirector
-    {
-        get
-        {
-            if (_mainAppearanceDirector == null) _mainAppearanceDirector = Get<SlimeAppearanceDirector>("MainSlimeAppearanceDirector");
-            return _mainAppearanceDirector;
-        }
-    }
+    public static SlimeAppearanceDirector mainAppearanceDirector => appearanceDirector;
     internal static readonly Dictionary<string, List<Action>> OnSceneLoaded = new ();
     internal static void OnSceneWasLoaded(int buildIndex, string sceneName)
     {
@@ -73,8 +61,6 @@ public static class PrismShortcuts
         
     }
 
-    
-    
     public static PrismBaseSlime GetPrismBaseSlime(this PrismNativeBaseSlime nativeBaseSlime)
     {
         try { return LookupEUtil.baseSlimeTypes.GetEntryByRefID(nativeBaseSlime.GetReferenceID()).GetPrismBaseSlime(); } catch { }
@@ -89,7 +75,7 @@ public static class PrismShortcuts
     }
     public static PrismPlort GetPrismPlort(this PrismNativePlort nativePlort)
     {
-        try { return LookupEUtil.plortTypes.GetEntryByRefID(nativePlort.GetReferenceID()).GetPrismPlort(); 
+        try { return LookupEUtil.plortTypes.GetEntryByRefID(nativePlort.GetReferenceID()).GetPrismPlort();
         } catch { }
 
         return null;
@@ -177,9 +163,6 @@ public static class PrismShortcuts
         return newLiquid;
     }
     
-    
-    
-    
     public static PrismVeggieFood GetPrismVeggieFood(this IdentifiableType customOrNativeVeggieFood)
     {
         if (!customOrNativeVeggieFood) return null;
@@ -231,7 +214,6 @@ public static class PrismShortcuts
         return newBabyChickenFood;
     }
     
-    
     public static PrismFood GetPrismFood(this IdentifiableType customOrNativeFood)
     {
         if (!customOrNativeFood) return null;
@@ -272,14 +254,10 @@ public static class PrismShortcuts
         }
         if (PrismUnknownFoods.TryGetValue(customOrNativeFood.ReferenceId, out var food)) return food;
         var newFood = new PrismVeggieFood(customOrNativeFood, !customOrNativeFood.ReferenceId.Contains("Modded"));
-        PrismVeggieFoods.Add(customOrNativeFood.ReferenceId, newFood);
+        PrismUnknownFoods.Add(customOrNativeFood.ReferenceId, newFood);
         return newFood;
         
     }
-    
-    
-    
-    
     
     public static PrismIdentifiableTypeGroup GetPrismIdentifiableGroup(this IdentifiableTypeGroup group)
     {
@@ -290,9 +268,6 @@ public static class PrismShortcuts
         return newPlort;
     }
 
-
-    
-    
     public static PrismPediaEntry GetPrismPediaEntry(this PediaEntry customOrNativePedia)
     {
         if (customOrNativePedia == null) return null;

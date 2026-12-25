@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
-using Starlight.Prism.Data;
 using Starlight.Prism.Data.Spawning;
 
 namespace Starlight.Prism.Lib;
@@ -16,7 +15,6 @@ public static class PrismLibSpawning
     //public static Dictionary<string, ResourceGrowerDefinition> resourceGrowerDefinitions = new();
 
     internal static readonly List<Action<DirectedActorSpawner>> ExecuteOnSpawnerAwake = new ();
-
 
     /// <summary>
     /// Makes an Identifiable able to spawn.
@@ -64,43 +62,159 @@ public static class PrismLibSpawning
 
         if (locations == null||locations.Length==0) return;
         
-        var list = GetSceneNamesFromSpawnerZones(locations);
-
-        foreach (var custom in customZoneSceneNames)
-            list.Add(custom);
+        var zones  = locations.ToArray();
+        var custom = customZoneSceneNames.ToList();
 
         ExecuteOnSpawnerAwake.Add(spawner =>
         {
-            if (ContainsZoneName(spawner.gameObject.scene.name, list))
-            {
-                if (spawnerType==PrismSpawnerType.Slime)
-                    if (spawner.TryCast<DirectedSlimeSpawner>() != null)
-                        AddSpawningSettings(spawner, ident, weight, activeTime, requiredConditions);
+            if (!SpawnLocations.Matches(spawner, zones) && !ContainsZoneName(spawner.gameObject.scene.name, custom)) return;
+            if (!SpawnerFit.Accepts(spawner, ident)) return;
 
-                if (spawnerType==PrismSpawnerType.Animal)
-                    if (spawner.TryCast<DirectedAnimalSpawner>() != null)
-                        AddSpawningSettings(spawner, ident, weight, activeTime, requiredConditions);
-            }
+            var time = SpawnerFit.FitTime(spawner, activeTime);
+            if (time == null) return;
+
+            if (spawnerType==PrismSpawnerType.Slime)
+                if (spawner.TryCast<DirectedSlimeSpawner>() != null)
+                    AddSpawningSettings(spawner, ident, weight, time.Value, requiredConditions);
+
+            if (spawnerType==PrismSpawnerType.Animal)
+                if (spawner.TryCast<DirectedAnimalSpawner>() != null)
+                    AddSpawningSettings(spawner, ident, weight, time.Value, requiredConditions);
         });
 
     }
 
-    private static List<string> GetSceneNamesFromSpawnerZones(PrismSpawnLocations[] locations)
+    /// <summary>
+    /// Makes an Identifiable a member of the spawns that are already there
+    /// </summary>
+    /// <param name="ident"> The object's type </param>
+    /// <param name="activeTime"> The time of day it can spawn in </param>
+    /// <param name="locations"> Which zones to spawn in </param>
+    /// <param name="weight"> Its weight next to the others in each spawn, which weigh about 1 each. (Gold slimes weigh 0.002 to 0.005) </param>
+    /// <param name="spawnerType"> Which spawner type to mix into </param>
+    public static void MixIntoSpawns(IdentifiableType ident, PrismSpawnerActiveTime activeTime,
+        PrismSpawnLocations[] locations, float weight, PrismSpawnerType spawnerType)
     {
-        List<string> names = new();
-        if (locations == null||locations.Length==0) return names;
+        if (ident == null || locations == null || locations.Length == 0) return;
 
-        if (locations.Contains(PrismSpawnLocations.RainbowFields)) names.Add("zoneFields");
-        if (locations.Contains(PrismSpawnLocations.EmberValley)) names.Add("zoneGorge");
-        if (locations.Contains(PrismSpawnLocations.StarlightStand)) names.Add("zoneStrand");
-        if (locations.Contains(PrismSpawnLocations.PowderfallBluffs)) names.Add("zoneBluffs");
-        if (locations.Contains(PrismSpawnLocations.LabyrinthWaterworks)) names.Add("LabStrand");
-        if (locations.Contains(PrismSpawnLocations.LabyrinthLavadepths)) names.Add("LabValley");
-        if (locations.Contains(PrismSpawnLocations.LabyrinthDreamland)) names.Add("Dreamland");
-        if (locations.Contains(PrismSpawnLocations.LabyrinthHub)) names.Add("Hub");
-        if (locations.Contains(PrismSpawnLocations.LabyrinthTerrarium)) names.Add("zoneLabyrinthTerrarium");
-        return names;
+        var zones = locations.ToArray();
+
+        ExecuteOnSpawnerAwake.Add(spawner =>
+        {
+            if (!SpawnLocations.Matches(spawner, zones)) return;
+            if (spawnerType == PrismSpawnerType.Slime  && spawner.TryCast<DirectedSlimeSpawner>()  == null) return;
+            if (spawnerType == PrismSpawnerType.Animal && spawner.TryCast<DirectedAnimalSpawner>() == null) return;
+
+            MixIn(spawner, ident, weight, activeTime);
+        });
     }
+
+    /// <summary>
+    /// Makes a slime a member of the spawners that only spawn radiant slimes, like the radiant room spawners in the Grey Labyrinth
+    /// </summary>
+    /// <remarks>
+    /// These spawners don't use the radiant bags;
+    /// They pick a slime whose Slimepedia entry is unlocked and roll their own radiant chance,
+    /// so the slime only shows up once it has been discovered
+    /// </remarks>
+    /// <param name="slime"> The slime </param>
+    /// <param name="weight"> Its weight next to the other members of the spawner </param>
+    /// <param name="locations"> Which zones to spawn in, null or empty for every zone </param>
+    /// <param name="activeTime"> The time of day it can spawn in </param>
+    public static void MixIntoRadiantSpawns(SlimeDefinition slime, float weight, PrismSpawnLocations[] locations = null,
+        PrismSpawnerActiveTime activeTime = PrismSpawnerActiveTime.AllTheTime)
+    {
+        if (slime == null) return;
+
+        if (slime.RadiantBase == null)
+        {
+            LogWarning($"Prism: '{slime.name}' has no radiant form, so it can't be mixed into radiant spawns");
+            return;
+        }
+
+        var zones = Copy(locations);
+
+        ExecuteOnSpawnerAwake.Add(spawner =>
+        {
+            if (!spawner._onlySpawnRadiant) return;
+            if (zones.Length != 0 && !SpawnLocations.Matches(spawner, zones)) return;
+            if (spawner.TryCast<DirectedSlimeSpawner>() == null) return;
+
+            MixIn(spawner, slime, weight, activeTime);
+        });
+    }
+
+    /// <summary>
+    /// Makes something grow on wild fruit trees and veggie patches, next to what they normally grow
+    /// </summary>
+    /// <remarks>
+    /// Garden plots are left alone, use <c>PrismGardenCreatorV02</c> for those
+    /// </remarks>
+    /// <param name="ident"> What should grow </param>
+    /// <param name="weight"> Its weight next to the plant's own resources, which weigh about 1 together </param>
+    /// <param name="locations"> Which zones, null or empty for every zone </param>
+    /// <param name="plants"> Which kind of plant </param>
+    public static void MixIntoResourceSpawns(IdentifiableType ident, float weight, PrismSpawnLocations[] locations = null,
+        PrismWildPlants plants = PrismWildPlants.Matching)
+    {
+        if (ident == null || weight <= 0f) return;
+
+        if (ident.prefab == null || ident.prefab.GetComponent<ResourceCycle>() == null)
+        {
+            LogWarning($"Prism: '{ident.name}' can't ripen on a plant, its prefab has no ResourceCycle");
+            return;
+        }
+
+        ResourceSpawnRegistry.Add(new ResourceSpawnRule(ident, weight, Copy(locations), plants));
+    }
+
+    /// <summary>
+    /// Makes something part of resource nodes, next to what they hold anyway
+    /// </summary>
+    /// <param name="ident"> What the node should hold </param>
+    /// <param name="weight"> Its weight next to the node's own resource, which weighs about 1 </param>
+    /// <param name="locations"> Which zones, null or empty for every zone </param>
+    public static void MixIntoResourceNodes(IdentifiableType ident, float weight, PrismSpawnLocations[] locations = null)
+    {
+        if (ident == null || weight <= 0f) return;
+
+        if (ident.prefab == null)
+        {
+            LogWarning($"Prism: '{ident.name}' can't be part of resource nodes, it has no prefab");
+            return;
+        }
+
+        ResourceSpawnRegistry.Add(new ResourceSpawnRule(ident, weight, Copy(locations), null));
+    }
+
+    private static void MixIn(DirectedActorSpawner spawner, IdentifiableType ident, float weight, PrismSpawnerActiveTime activeTime)
+    {
+        if (spawner.Constraints == null) return;
+
+        foreach (var constraint in spawner.Constraints)
+        {
+            if (constraint?.Slimeset?.Members == null) continue;
+            if (!Overlaps(constraint.Window, activeTime)) continue;
+            if (constraint.Slimeset.Members.Any(member => member?.IdentType != null && member.IdentType.Pointer == ident.Pointer)) continue;
+
+            constraint.Slimeset.Members = constraint.Slimeset.Members.AddToNew(new SlimeSet.Member
+            {
+                _prefab   = ident.prefab,
+                IdentType = ident,
+                Weight    = weight,
+            });
+        }
+    }
+
+    private static bool Overlaps(DirectedActorSpawner.TimeWindow? window, PrismSpawnerActiveTime activeTime) => activeTime switch
+    {
+        PrismSpawnerActiveTime.DuringDay   => window == null || window.TimeMode != DirectedActorSpawner.TimeMode.NIGHT,
+        PrismSpawnerActiveTime.DuringNight => window == null || window.TimeMode != DirectedActorSpawner.TimeMode.DAY,
+        _                                  => true,
+    };
+
+    private static PrismSpawnLocations[] Copy(PrismSpawnLocations[]? locations) =>
+        locations?.ToArray() ?? Array.Empty<PrismSpawnLocations>();
 
     internal static List<string> GetDefNamesFromSpawnerZones(PrismSpawnLocations[] locations)
     {
@@ -176,7 +290,7 @@ public static class PrismLibSpawning
             //Ignore duplicates that way
             var allConditions = Enum.GetValues<PrismSpawnConditions>();
             if (requiredConditions != null)
-                if(requiredConditions.Length!=0) 
+                if(requiredConditions.Length!=0)
                     foreach (var con in allConditions)
                     {
                         if (requiredConditions.Contains(con))
@@ -236,7 +350,7 @@ public static class PrismLibSpawning
                                     foreach (var m in cons.Slimeset.Members)
                                     {
                                         if (m.IdentType.name.ToLower() != "pink" &&
-                                            !PrismLibSaving.SavedIdents.ContainsValue(m.IdentType))
+                                            !SaveRegistry.Contains(m.IdentType))
                                         {
                                             hasNonPink = true;
                                             break;
@@ -278,7 +392,6 @@ public static class PrismLibSpawning
         };
         constraint.Slimeset.Members = constraint.Slimeset.Members.AddToNew(member);
     }
-
 
     /* public static void SetResourceGrower(
          IdentifiableType ident,

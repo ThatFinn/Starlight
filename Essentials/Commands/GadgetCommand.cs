@@ -1,4 +1,6 @@
-﻿namespace Starlight.Commands;
+﻿using Starlight.Prism.Creators;
+
+namespace Starlight.Commands;
 
 internal class GadgetCommand : StarlightCommand
 {
@@ -54,6 +56,7 @@ internal class GadgetCommand : StarlightCommand
             bool isSilent = silent;
             foreach (var def in sceneContext.GadgetDirector._gadgetsGroup.GetAllMembersHashSet())
             {
+                if (args[0] != "unlock" && PrismRecipeCreatorV02.IsRecipe(def)) continue;
                 silent=isSilent?true:args[0]!="get";
                 if(args.Length==3) Execute(new []{args[0], def.name, args[2]});
                 else if(args[0]=="unlock") Execute(new []{args[0], def.name, "false"});
@@ -73,13 +76,13 @@ internal class GadgetCommand : StarlightCommand
         }
         string identifierTypeName = args[1];
         GadgetDefinition type = LookupEUtil.GetGadgetDefinitionByName(identifierTypeName);
-        if (type == null) return SendNotValidGadget(identifierTypeName);
+        if (type == null || (args[0] != "unlock" && PrismRecipeCreatorV02.IsRecipe(type))) return SendNotValidGadget(identifierTypeName);
         string itemName = type.GetName();
 
         switch (args[0])
         {
             case "remove":
-            case "add": 
+            case "add":
             case "set":
                 int newValue = 0;
                 int oldValue = sceneContext.GadgetDirector.GetItemCount(type);
@@ -87,7 +90,7 @@ internal class GadgetCommand : StarlightCommand
                 {
                     case "set": newValue = amount; break;
                     case "add": newValue = amount + oldValue; break;
-                    case "remove": newValue = oldValue - amount; break; 
+                    case "remove": newValue = oldValue - amount; break;
                 }
                 newValue=Mathf.Clamp(newValue, 0, int.MaxValue);
                 
@@ -101,24 +104,24 @@ internal class GadgetCommand : StarlightCommand
                 {
                     case "set": SendMessage(Tr("cmd.gadget.successset", itemName, amount)); break;
                     case "add": SendMessage(Tr("cmd.gadget.successadd",amount,itemName)); break;
-                    case "remove": SendMessage(Tr("cmd.gadget.successremove",amount,itemName)); break; 
+                    case "remove": SendMessage(Tr("cmd.gadget.successremove",amount,itemName)); break;
                 }
                 break;
             case "get":
-                SendMessage(Tr("cmd.gadget.successget",sceneContext.GadgetDirector.GetItemCount(type),itemName)); 
+                SendMessage(Tr("cmd.gadget.successget",sceneContext.GadgetDirector.GetItemCount(type),itemName));
                 break;
             /*case "lock":
                 if (!sceneContext.GadgetDirector.HasBlueprint(type))
                     return SendError(translation("cmd.gadget.errorlock",itemName));
                 //This function doesn't exist  :(
                 sceneContext.GadgetDirector.RemoveBlueprint(type);
-                SendMessage(translation("cmd.gadget.successlock",itemName)); 
+                SendMessage(translation("cmd.gadget.successlock",itemName));
                 break;*/
             case "unlock":
                 if (sceneContext.GadgetDirector.HasBlueprint(type))
                     return SendError(Tr("cmd.gadget.errorunlock",itemName));
                 sceneContext.GadgetDirector.AddBlueprint(type,showPopup);
-                SendMessage(Tr("cmd.gadget.successunlock",itemName)); 
+                SendMessage(Tr("cmd.gadget.successunlock",itemName));
                 break;
         }
         return false;

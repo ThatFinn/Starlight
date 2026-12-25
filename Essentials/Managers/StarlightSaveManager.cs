@@ -1,9 +1,8 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using Newtonsoft.Json;
 using Starlight.Enums;
-using Starlight.Repos;
 using Starlight.Storage;
 
 namespace Starlight.Managers;
@@ -19,7 +18,6 @@ internal static class StarlightSaveManager
     }
 
     internal static StarlightCustomInGameData OnInGameSave(SavingGameSessionData sessionData) => inGameData;
-    
     
     internal static StarlightSaveData data = null;
     internal static void Start()
@@ -66,10 +64,19 @@ internal static class StarlightSaveManager
     internal static void Load()
     {
 
+        keepFile = false;
+
         if (!File.Exists(configPath)) data = new StarlightSaveData();
         else try
             {
-                data = JsonConvert.DeserializeObject<StarlightSaveData>(File.ReadAllText(configPath), JsonSerializerSettings);
+                string text = null;
+
+                if (!Retry(() => text = File.ReadAllText(configPath)))
+                {
+                    keepFile = true;
+                    data = new StarlightSaveData();
+                }
+                else data = JsonConvert.DeserializeObject<StarlightSaveData>(text, JsonSerializerSettings);
             }
             catch (Exception e)
             {
@@ -79,10 +86,10 @@ internal static class StarlightSaveManager
             }
 
         if (data.keyBinds == null) data.keyBinds = new Dictionary<LKey, string>();
+        if (data.modKeys == null) data.modKeys = new Dictionary<string, LKey>();
         if (data.warps == null) data.warps = new Dictionary<string, Warp>();
         if (data.themes == null) data.themes = new Dictionary<string, StarlightMenuTheme>();
         if (data.fonts == null) data.fonts = new Dictionary<string, StarlightMenuFont>();
-        if (data.repos == null) data.repos = new List<RepoSave>();
         foreach (var pair in data.fonts)
             if (!Enum.IsDefined(typeof(StarlightMenuFont), pair.Value))
                 data.fonts[pair.Key] = StarlightMenuFont.Default;
@@ -103,8 +110,34 @@ internal static class StarlightSaveManager
         Save();
     }
 
-    internal static void Save() { File.WriteAllText(configPath,JsonConvert.SerializeObject(data, Formatting.Indented)); }
-    
+    private static bool keepFile;
+
+    internal static void Save()
+    {
+        if (keepFile) return;
+
+        var text = JsonConvert.SerializeObject(data, Formatting.Indented);
+
+        if (!Retry(() => File.WriteAllText(configPath, text)))
+            Log("Starlight save data could not be written, the file is in use");
+    }
+
+    private static bool Retry(Action access)
+    {
+        for (var attempt = 0; attempt < 10; attempt++)
+        {
+            try
+            {
+                access();
+                return true;
+            }
+            catch (IOException) { System.Threading.Thread.Sleep(50); }
+            catch (UnauthorizedAccessException) { System.Threading.Thread.Sleep(50); }
+        }
+
+        return false;
+    }
+
     static string configPath => Path.Combine(StarlightEntryPoint.dataPath, "starlight.data");
     
     [System.Serializable]
@@ -112,8 +145,9 @@ internal static class StarlightSaveManager
     {
         public Dictionary<string, Warp> warps = new ();
         public Dictionary<LKey, string> keyBinds = new ();
+
+        public Dictionary<string, LKey> modKeys = new ();
         public Dictionary<string, StarlightMenuTheme> themes = new ();
         public Dictionary<string, StarlightMenuFont> fonts = new ();
-        public List<RepoSave> repos = new ();
     }
 }

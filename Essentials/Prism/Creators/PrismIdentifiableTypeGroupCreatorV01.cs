@@ -1,9 +1,9 @@
-using Starlight.Prism.Data;
 using Starlight.Prism.Wrappers;
 using UnityEngine.Localization;
 
 namespace Starlight.Prism.Creators;
 
+[System.Obsolete("PrismIdentifiableTypeGroupCreatorV01 does not work after version 1.3.0, use the V02 creators instead")]
 public class PrismIdentifiableTypeGroupCreatorV01
 {
     
@@ -29,13 +29,13 @@ public class PrismIdentifiableTypeGroupCreatorV01
         return true;
     }
 
-    
     public PrismIdentifiableTypeGroup CreateIdentifiableTypeGroup()
     {
         if (!IsValid()) return null;
         if (_createdGroup != null) return _createdGroup;
 
         var group = ScriptableObject.CreateInstance<IdentifiableTypeGroup>();
+        Starlight.Prism.Lib.Groups.ForgetLoadedGroups();
         group.hideFlags = HideFlags.DontUnloadUnusedAsset;
 
         group._memberTypes = new Il2CppSystem.Collections.Generic.List<IdentifiableType>();
@@ -59,7 +59,6 @@ public class PrismIdentifiableTypeGroupCreatorV01
 
         group._runtimeObject = new IdentifiableTypeGroupRuntimeObject(group);
 
-            
         if(!LookupEUtil.IdentifiableTypeGroupList.items.Contains(group))
             LookupEUtil.IdentifiableTypeGroupList.items.Add(group);
         gameContext.LookupDirector.RegisterIdentifiableTypeGroup(group);
@@ -67,7 +66,7 @@ public class PrismIdentifiableTypeGroupCreatorV01
             gameContext.LookupDirector._allIdentifiableTypeGroups.items.Add(group);
 
         var prismGroup = new PrismIdentifiableTypeGroup(group, false);
-            
+        
         PrismShortcuts.PrismIdentifiableTypeGroups.Add(group,prismGroup);
 
         _createdGroup = prismGroup;

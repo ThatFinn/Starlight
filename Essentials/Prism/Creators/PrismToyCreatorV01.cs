@@ -6,6 +6,7 @@ using UnityEngine.Localization;
 namespace Starlight.Prism.Creators;
 
 //WIP
+[System.Obsolete("PrismToyCreatorV01 does not work after version 1.3.0, use the V02 creators instead")]
 internal class PrismToyCreatorV01
 {
     private PrismToy _createdToy;
@@ -22,7 +23,6 @@ internal class PrismToyCreatorV01
 
     public float BaseAgitationReductionFactor = 0.15f;
     public float FavoriteAgitationReductionFactor = 0.3f;
-    
     
     public PrismToyCreatorV01(string name, GameObject visualModelPrefab, ColliderData colliderData, Sprite icon, LocalizedString localized)
     {
@@ -91,7 +91,6 @@ internal class PrismToyCreatorV01
         modelHolder.transform.SetParent(modelInstance.transform);
         modelHolder.transform.position = Vector3.zero;
         
-        
         ColliderData.AddToGameObject(toy.prefab);
         
         // I highly doubt anyone will make a toy snare-able
@@ -100,14 +99,10 @@ internal class PrismToyCreatorV01
         
         PrismLibSaving.SetupForSaving(toy,referenceID);
         
-        
         var prismToy = new PrismToy(toy, false);
-        
         
         _createdToy = prismToy;
         PrismShortcuts.PrismToys.Add(toy.ReferenceId,prismToy);
         return _createdToy;
     }
 }
-
-

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using Il2CppInterop.Runtime.Attributes;
 using Il2CppTMPro;
@@ -8,7 +8,6 @@ using Starlight.Enums;
 using Starlight.Enums.Sounds;
 using Starlight.Storage.Prefs;
 using Starlight.Managers;
-using Starlight.Popups;
 using Starlight.Storage;
 using Starlight.UI;
 using Starlight.UI.Blueprints;
@@ -24,13 +23,13 @@ internal class StarlightModMenu : StarlightMenu
     protected override bool createCommands => true;
     protected override bool inGameOnly => false;
     
-    //internal static readonly Dictionary<MelonPreferences_Entry, SystemAction> EntriesWithActions = new ();
     private readonly List<Key> _allPossibleUnityKeys = new ();
     private readonly List<KeyCode> _allPossibleUnityKeyCodes = new ();
     private readonly List<LKey> _allPossibleLKey = new ();
     private static RectTransform _openThing;
     private static int _listeningType;
     private static System.Action<int> _listeningAction = null;
+    private static int listenEndedFrame = -1;
     private static bool _warningEnabled = false;
     public new static GameObject GetMenuRootObject()
     {
@@ -38,7 +37,7 @@ internal class StarlightModMenu : StarlightMenu
         var rect = obj.AddComponent<RectTransform>();
         rect.anchorMin = new Vector2(0, 0);
         rect.anchorMax = new Vector2(1, 1);
-        rect.offsetMin = Vector2.zero; 
+        rect.offsetMin = Vector2.zero;
         rect.offsetMax = Vector2.zero;
         rect.localScale = Vector3.one;
         return obj;
@@ -88,23 +87,23 @@ internal class StarlightModMenu : StarlightMenu
                 Tabs = [
                     new PanelUIBlueprintV01
                     {
-                        mame = "modmenu.category.modmenu",
+                        Name = "modmenu.category.modmenu",
                         Children = [
                             new VScrollUIBlueprintV01
                             {
-                                Size = new Vector2(660,520), Position = new Vector2(-332.5f,0), mame="ModMenuModsScrollRec",
+                                Size = new Vector2(660,520), Position = new Vector2(-332.5f,0), Name="ModMenuModsScrollRec",
                                 Children = GetAllModButtons()
                             },
                             new PanelUIBlueprintV01 { Color = UIColor.Accent, Size = new Vector2(10,520) },
                             new TextUIBlueprintV01
                             {
-                                Size = new Vector2(660,520), CornerRadius = 10, Position = new Vector2(332.5f,0), mame="ModMenuInfoTextRec",
+                                Size = new Vector2(660,520), CornerRadius = 10, Position = new Vector2(332.5f,0), Name="ModMenuInfoTextRec",
                                 TextContent = "nada", FontSize = 17, ClickableLinks = true,
                                 Margins= new Vector4(10,10,10,10),
                             },
                             new ButtonUIBlueprintV01()
                             {
-                                OnClick = (() => { Close(); MenuEUtil.GetMenu<StarlightThemeMenu>().OpenC(this); }), mame="ModMenuThemeMenuButtonRec",
+                                OnClick = (() => { Close(); MenuEUtil.GetMenu<StarlightThemeMenu>().OpenC(this); }), Name="ModMenuThemeMenuButtonRec",
                                 Size = new (420, 45), Position = new (453, -237), CornerRadius = 20,
                                 Children =
                                 [
@@ -117,21 +116,21 @@ internal class StarlightModMenu : StarlightMenu
                                         Anchors = new Vector4(0,0,1,1),
                                     }
                                 ]
-                            } 
+                            }
                         ]
                     },
                     new PanelUIBlueprintV01
                     {
-                        mame = "modmenu.category.modconfig",
+                        Name = "modmenu.category.modconfig",
                         Children = [
                             new VScrollUIBlueprintV01
                             {
-                                Size = new Vector2(1330,520), Position = new Vector2(0f,0), mame="ModMenuModConfigScrollRec",
+                                Size = new Vector2(1330,520), Position = new Vector2(0f,0), Name="ModMenuModConfigScrollRec",
                                 Children = GetAllModConfigs()
                             },
                             new TextUIBlueprintV01
                             {
-                                Size = new Vector2(1330,50), Position  =new (0,-320), mame ="ModMenuModConfigWarningRec",
+                                Size = new Vector2(1330,50), Position  =new (0,-320), Name ="ModMenuModConfigWarningRec",
                                 TextContent="modmenu.warning.restart", Color = UIColor.TextWarning, FontSize = 30,
                                 Alignment = TextAlignmentOptions.Center
                             }
@@ -139,13 +138,13 @@ internal class StarlightModMenu : StarlightMenu
                     }
                 ],
                 ChildrenWithButtons = [
-                    new ButtonUIBlueprintV01()
+                    /*new ButtonUIBlueprintV01()
                     {
                         OnClick = () =>
                             {
                                 if (EnableRepoMenu.HasFlag())
                                 {
-                                    Close(); 
+                                    Close();
                                     MenuEUtil.GetMenu<StarlightRepoMenu>().OpenC(this);
                                 }
                                 else
@@ -167,7 +166,7 @@ internal class StarlightModMenu : StarlightMenu
                                 FontStyle = FontStyles.Bold,
                             }
                         ]
-                    }
+                    }*/
                 ]
             },
             new PanelUIBlueprintV01
@@ -176,7 +175,7 @@ internal class StarlightModMenu : StarlightMenu
                 Children = [
                     new TextUIBlueprintV01
                     {
-                        TextContent = "modmenu.title", Size = new Vector2(530,90), FontSize = 50, 
+                        TextContent = "modmenu.title", Size = new Vector2(530,90), FontSize = 50,
                         Color = UIColor.TextButton, Alignment = TextAlignmentOptions.Center,
                     }
                 ]
@@ -207,7 +206,7 @@ internal class StarlightModMenu : StarlightMenu
                 Children = [
                     new TextUIBlueprintV01()
                     {
-                        TextContent = displayName, Margins = new Vector4(5,1,5,1), 
+                        TextContent = displayName, Margins = new Vector4(5,1,5,1),
                         Color = UIColor.TextCategoryAlternate, FontSize = 40, FontAutoSizeMax = 40, EnableAutoSizing = true,
                         Size = new Vector2(0,0), Anchors = new Vector4(0,0,1,1), Alignment = TextAlignmentOptions.Left,
                     }
@@ -236,7 +235,7 @@ internal class StarlightModMenu : StarlightMenu
                     [
                         new TextUIBlueprintV01()
                         {
-                            mame = "NameAndDescription",
+                            Name = "NameAndDescription",
                             TextContent = final, Margins = new Vector4(5, 1, 500, 1), FontSize = 24, Size = new Vector2(0, 0),
                             Anchors = new Vector4(0, 0, 1, 1), Alignment = TextAlignmentOptions.Left
                         }
@@ -257,7 +256,7 @@ internal class StarlightModMenu : StarlightMenu
                 
             }
             entries.Add(displayName,list);
-        } 
+        }
         
         foreach (var prefs in PackagePrefs.allPrefs)
         {
@@ -277,7 +276,7 @@ internal class StarlightModMenu : StarlightMenu
                 Children = [
                     new TextUIBlueprintV01()
                     {
-                        TextContent = displayName, Margins = new Vector4(5,1,5,1), 
+                        TextContent = displayName, Margins = new Vector4(5,1,5,1),
                         Color = UIColor.TextCategory, FontSize = 40, FontAutoSizeMax = 40, EnableAutoSizing = true,
                         Size = new Vector2(0,0), Anchors = new Vector4(0,0,1,1), Alignment = TextAlignmentOptions.Left,
                     }
@@ -306,7 +305,7 @@ internal class StarlightModMenu : StarlightMenu
                     [
                         new TextUIBlueprintV01()
                         {
-                            mame = "NameAndDescription",
+                            Name = "NameAndDescription",
                             TextContent = final, Margins = new Vector4(5, 1, 500, 1), FontSize = 24, Size = new Vector2(0, 0),
                             Anchors = new Vector4(0, 0, 1, 1), Alignment = TextAlignmentOptions.Left
                         }
@@ -327,8 +326,7 @@ internal class StarlightModMenu : StarlightMenu
                 
             }
             entries.Add(displayName,list);
-        } 
-        
+        }
         
         var sorted = entries.OrderByDescending(x => x.Key == BuildInfo.Name).
             ThenBy(x => x.Key).Select(x => x.Value).ToList();
@@ -348,11 +346,17 @@ internal class StarlightModMenu : StarlightMenu
         foreach (var info in StarlightPackageManager.GetAllExpansionInfos())
             try { entries.Add(info.Name,ProcessPackage(info,null,false, null)); }
             catch (Exception e) { LogError(e); }
+        // Manual Registration
+        var generated = new HashSet<string>();
+        foreach (var info in StarlightPackageManager.GetAllRegisteredInfos())
+            try { if (entries.TryAdd(info.Name,ProcessPackage(info,null,false, null))) generated.Add(info.Name); }
+            catch (Exception e) { LogError(e); }
         // Rotten
         foreach (var pair in StarlightPackageManager.GetAllRottenInfos())
             try { entries.Add(pair.Key.Name,ProcessPackage(pair.Key,null,true, pair.Value)); }
             catch (Exception e) { LogError(e); }
         var sorted = entries.OrderByDescending(x => x.Key == BuildInfo.Name).
+            ThenBy(x => generated.Contains(x.Key)).
             ThenBy(x => x.Key).Select(x => x.Value).ToList();
         return sorted.ToNetList();
     }
@@ -380,12 +384,13 @@ internal class StarlightModMenu : StarlightMenu
             button.Children.Add(new PanelUIBlueprintV01()
             {
                 Size=new Vector2(50,50), Position = new Vector2(266,0),
-                Color=UIColor.None,Sprite = ConvertEUtil.BytesToTexture2D(EncodedAssets.MelonIcon.RawAssetBytes).CopyWithoutMipmaps().Texture2DToSprite(),
+                //ConvertEUtil.BytesToTexture2D(EncodedAssets.MelonIcon.RawAssetBytes).CopyWithoutMipmaps().Texture2DToSprite(),
+                Color=UIColor.None,Sprite = EmbeddedResourceEUtil.LoadSprite("Assets.mlIcon.png").CopyWithoutMipmaps(),
+                PreserveAspect = true,
                 CornerRadius = 10
                 //anchors = new Vector4(0,0.5f,0,0.5f),
             });
         }
-        
         
         if (info.Icon)
         {
@@ -393,6 +398,7 @@ internal class StarlightModMenu : StarlightMenu
             {
                 Size=new Vector2(50,50), Position = new Vector2(-266,0),
                 Color=UIColor.None,Sprite = info.Icon,
+                PreserveAspect = true,
                 CornerRadius = 10
                 //anchors = new Vector4(0,0.5f,0,0.5f),
             });
@@ -424,7 +430,6 @@ internal class StarlightModMenu : StarlightMenu
             
             finalText += "\n" + Tr("modmenu.modinfo.version", info.Version) + "\n";
             
-            
             if(!string.IsNullOrWhiteSpace(info.SourceCode)) finalText += "\n" + Tr("modmenu.modinfo.sourcecode", FormatLink(info.SourceCode));
             if(!string.IsNullOrWhiteSpace(info.Nexus)) finalText += "\n" + Tr("modmenu.modinfo.nexus", FormatLink(info.Nexus));
             if(!string.IsNullOrWhiteSpace(info.Discord)) finalText += "\n" + Tr("modmenu.modinfo.discord", FormatLink(info.Discord));
@@ -452,7 +457,7 @@ internal class StarlightModMenu : StarlightMenu
                 finalText += "\n";
             }
             
-            if(!string.IsNullOrWhiteSpace(info.Description)) 
+            if(!string.IsNullOrWhiteSpace(info.Description))
                 finalText += "\n" + Tr("modmenu.modinfo.description", info.Description + "\n");
 
             if (isRotten&&rottenInfo!=null&rottenInfo.Count>=3)
@@ -483,9 +488,13 @@ internal class StarlightModMenu : StarlightMenu
 
     protected override void OnClose()
     {
-        Destroy(_openThing.gameObject);
+        if (_openThing) Destroy(_openThing.gameObject);
+
+        _openThing = null;
     }
     
+    protected internal override bool controllerNavigation => base.controllerNavigation && _listeningAction == null && listenEndedFrame != Time.frameCount;
+
     public override void OnCloseUIPressed()
     {
         if (_listeningAction != null) return;
@@ -511,6 +520,12 @@ internal class StarlightModMenu : StarlightMenu
             if (_listeningAction != null)
                 _listeningAction.Invoke(0);
         }
+
+        if (_listeningAction != null && Gamepad.current?.buttonEast.wasPressedThisFrame == true)
+        {
+            listenEndedFrame = Time.frameCount;
+            _listeningAction.Invoke(0);
+        }
     }
 
     static void ShowWarningText()
@@ -524,10 +539,6 @@ internal class StarlightModMenu : StarlightMenu
         catch {}
     }
 
-    
-    
-    
-    
     private static void ApplyIntFeatures(PackagePref entry, UIBlueprint blueprint, PackagePrefs category)
     {
         blueprint.Children.Add(new InputUIBlueprintV01()
@@ -743,12 +754,6 @@ internal class StarlightModMenu : StarlightMenu
             Alignment = TextAlignmentOptions.Center
         });
     }
-    
-    
-    
-    
-    
-    
     
     // Melon Features
     private static void ApplyIntFeatures(MelonPreferences_Entry entry, UIBlueprint blueprint, MelonPreferences_Category category)
@@ -973,5 +978,4 @@ internal class StarlightModMenu : StarlightMenu
             Alignment = TextAlignmentOptions.Center
         });
     }
-    
 }

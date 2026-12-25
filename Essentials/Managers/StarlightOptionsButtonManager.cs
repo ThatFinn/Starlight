@@ -5,13 +5,11 @@ using Starlight.Buttons;
 using Starlight.Buttons.Definitions;
 using Starlight.Enums;
 using Starlight.Saving;
-using Starlight.Storage;
 
 namespace Starlight.Managers;
-// Make it public on release
-internal static class StarlightOptionsButtonManager
+public static class StarlightOptionsButtonManager
 {
-     static readonly Dictionary<NativeOptionsUICategory,HashSet<CustomAbstractOptionsButton>> customOptionsUIButtonsInNative = new();
+    static readonly Dictionary<NativeOptionsUICategory,HashSet<CustomAbstractOptionsButton>> customOptionsUIButtonsInNative = new();
     internal static Dictionary<CustomOptionsUICategory,HashSet<CustomAbstractOptionsButton>> customOptionsUICategories = new();
     static string path => Path.Combine(StarlightEntryPoint.dataPath, "customsettings.starlighters");
     static CustomOptionsSave _save;
@@ -106,8 +104,6 @@ internal static class StarlightOptionsButtonManager
         }
     }
 
-
-
     internal static void GenerateMissingButtons()
     {
         if (!InjectOptionsButtons.HasFlag()) return;
@@ -116,7 +112,7 @@ internal static class StarlightOptionsButtonManager
                 button.GetOptionsItemDef();
         
         foreach (var category in customOptionsUICategories)
-            foreach (var button in category.Value) 
+            foreach (var button in category.Value)
                 button.GetOptionsItemDef();
         
     }
@@ -134,8 +130,8 @@ internal static class StarlightOptionsButtonManager
                 if (categoryObj.name == "BindingsKbm" && category.Key != NativeOptionsUICategory.BindingsKeyboardMouse) continue;
                 if (categoryObj.name == "BindingsGamepad" && category.Key != NativeOptionsUICategory.BindingsController) continue;
                 if (categoryObj.name == "Audio" && category.Key != NativeOptionsUICategory.Audio) continue;
-                if (categoryObj.name == "GameplayIn_MainMenu" && category.Key != NativeOptionsUICategory.Gameplay) continue;
-                if (categoryObj.name == "GameplayIn_InGame" && category.Key != NativeOptionsUICategory.Gameplay) continue;
+                if (categoryObj.name == "Gameplay_MainMenu" && category.Key != NativeOptionsUICategory.Gameplay) continue;
+                if (categoryObj.name == "Gameplay_InGame" && category.Key != NativeOptionsUICategory.Gameplay) continue;
                 
                 foreach (var button in category.Value)
                 {

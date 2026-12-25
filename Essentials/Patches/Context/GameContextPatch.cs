@@ -36,7 +36,7 @@ internal class GameContextPatch
         damageSource._logMessage = "Modded.StarlightKill";
         damageSource.name = "ModdedStarlightDamage";
         damageSource.hideFlags |= HideFlags.HideAndDontSave;
-         _killDamage = new Damage
+        _killDamage = new Damage
         {
             Amount = 99999999, DamageSource = damageSource,
         };
@@ -50,8 +50,8 @@ internal class GameContextPatch
                 LookupEUtil.FXLibraryReversable.Add(pname, (particle, particle.gameObject));
         }
         
-        try 
-        { 
+        try
+        {
             SlimeRendererPrefab = new GameObject("SlimeRenderer");
             SlimeRendererPrefab.SetActive(false);
             SlimeRendererPrefab.MakePrefab();
@@ -83,7 +83,6 @@ internal class GameContextPatch
         }
         catch (Exception e) { LogError(e); }
         
-        
         if (!StarlightEntryPoint.AddedButtons)
         {
             StarlightEntryPoint.AddedButtons = true;
@@ -114,7 +113,17 @@ internal class GameContextPatch
 
             }
             if (AddCheatMenuButton.HasFlag()) CheatMenuButton = new CustomPauseMenuButton(AddTranslationFromStarlight("buttons.cheatmenu.label", "b.button_cheatmenu_starlight", "UI"), 4, (SystemAction)(() => { MenuEUtil.GetMenu<StarlightCheatMenu>().Open(); }));
-            new CustomPauseMenuButton(AddTranslationFromStarlight("buttons.debugplayer.label", "b.debug_player_starlight", "UI"), 3, (SystemAction)(StarlightDebugUI.DebugStatsManager.TogglePlayerDebugUI));
+
+            if (EnableConsole.HasFlag() && InjectPauseButtons.HasFlag())
+                new CustomPauseMenuButton(AddTranslationFromStarlight("buttons.console.label", "b.button_console_starlight", "UI"), 5, (SystemAction)(() =>
+                {
+                    var pause = sceneContext ? sceneContext.PauseMenuDirector : null;
+
+                    if (pause && pause.IsPaused()) pause.UnPauseGame();
+
+                    ExecuteInTicks(() => MenuEUtil.GetMenu<StarlightConsole>().Open(), 1);
+                }));
+            // new CustomPauseMenuButton(AddTranslationFromStarlight("buttons.debugplayer.label", "b.debug_player_starlight", "UI"), 3, (SystemAction)(StarlightDebugUI.DebugStatsManager.TogglePlayerDebugUI));
             if (AddMockOptionsUIButtons.HasFlag())
             {
                 var testCategory1 = new CustomOptionsUICategory(AddTranslation("AllTheTime"), 4,null, OptionsCategoryVisibleState.AllTheTime);
@@ -123,7 +132,7 @@ internal class GameContextPatch
                 testCategory1.AddButton(new CustomOptionsButtonValues
                 (AddTranslation("GlobalTest"),AddTranslation("This is an example description"),
                     "starlight.mock.global1",1,true,false,false, ((value) =>
-                    { 
+                    {
                         Log("It has been changed to "+value);
                     }), OptionsButtonType.OptionsUI,
                     AddTranslation("Value0"),AddTranslation("Value1"),AddTranslation("Value2"),AddTranslation("Value3")
@@ -131,7 +140,7 @@ internal class GameContextPatch
                 testCategory2.AddButton(new CustomOptionsButtonValues
                 (AddTranslation("MainMenuOnlyTest"),AddTranslation("This wraps around!"),
                     "starlight.mock.mainmenuonly1",1,true,true,false, ((value) =>
-                    { 
+                    {
                         Log("It has been changed to "+value);
                     }), OptionsButtonType.OptionsUI,
                     AddTranslation("G0"),AddTranslation("G1"),AddTranslation("G2"),AddTranslation("G3")
@@ -139,7 +148,7 @@ internal class GameContextPatch
                 testCategory3.AddButton(new CustomOptionsButtonValues
                 (AddTranslation("InGameOnlyTest"),AddTranslation("This doesn't apply immediately!"),
                     "starlight.mock.ingameonly1",1,false,false,false, ((value) =>
-                    { 
+                    {
                         Log("It has been changed to "+value);
                     }), OptionsButtonType.InGameOptionsUIOnly,
                     AddTranslation("Value0"),AddTranslation("Value1"),AddTranslation("Value2"),AddTranslation("Value3")
@@ -167,8 +176,7 @@ internal class GameContextPatch
             if(LookupEUtil.CloseInput != null)
                 LookupEUtil.CloseInput.add_Performed((System.Action<InputEventData>)((_) =>
                 {
-                    var menu = MenuEUtil.GetOpenMenu();
-                    if(menu!=null) menu.OnCloseUIPressed();
+                    MenuEUtil.PressCloseUI();
                     try
                     {
                         var allow = true;
@@ -247,6 +255,4 @@ internal class GameContextPatch
             StarlightCommandManager.RegisterCommand(cmd);
         }
     }
-
-
 }

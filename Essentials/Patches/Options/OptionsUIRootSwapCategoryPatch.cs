@@ -23,6 +23,8 @@ internal static class OptionsUIRootSwapCategoryPatch
             if (def!=null)
                 if (def is CustomOptionsValuesDefinition customDef && def.ReferenceId.StartsWithAny("setting.sr2eexclude","setting.starlightexclude"))
                 {
+                    customDef.ShowCurrent();
+
                     IOptionsItemModel model = null;
                     try
                     {

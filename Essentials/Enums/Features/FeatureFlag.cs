@@ -49,21 +49,21 @@ public enum FeatureFlag
     /// <summary>
     /// Enables the repo manager
     /// </summary>
-    EnableRepoManagement=100,
+    [Obsolete("Deprecated")] EnableRepoManagement=100,
     /// <summary>
     /// Add test repo
     /// </summary>
-    UseMockRepo=101, //
+    [Obsolete("Deprecated")] UseMockRepo=101, //
     
     //Commands+Dev
     /// <summary>
     /// Load dev-only commands
     /// </summary>
-    CommandsLoadDevOnly=110, 
+    CommandsLoadDevOnly=110,
     /// <summary>
     /// Enable experimental commands
     /// </summary>
-    CommandsLoadExperimental=120, 
+    CommandsLoadExperimental=120,
     
     //Commands
     /// <summary>
@@ -171,11 +171,15 @@ public enum FeatureFlag
     /// <summary>
     /// Enable the repo menu
     /// </summary>
-    EnableRepoMenu=360, //
+    [Obsolete("Deprecated")] EnableRepoMenu=360, //
     /// <summary>
     /// Enable the studio menu
     /// </summary>
     EnableStudioMenu=365, //
+    /// <summary>
+    /// Enable the EmberMode menubar
+    /// </summary>
+    EnableEmberMode=366, //
     
     //UI
     /// <summary>
@@ -273,8 +277,4 @@ public enum FeatureFlag
     /// </summary>
     SupportRadiant=570, //
     
-    
-    
-    
-
 }

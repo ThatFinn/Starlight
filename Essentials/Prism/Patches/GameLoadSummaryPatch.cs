@@ -1,4 +1,3 @@
-using Il2CppMonomiPark.SlimeRancher.Persist;
 using System.Reflection;
 using Starlight.Prism.Lib;
 using Starlight.Storage;
@@ -9,6 +8,8 @@ namespace Starlight.Prism.Patches;
 [HarmonyPatch()]
 internal static class GameLoadSummaryPatch
 {
+    private static int refreshedFrame = -1;
+
     static System.Reflection.MethodBase TargetMethod()
     
         => VersionedEUtil.GetLatestSystemGameVXX().GetMethod("LoadSummaryData", BindingFlags.Instance | BindingFlags.Public);
@@ -17,8 +18,11 @@ internal static class GameLoadSummaryPatch
     {
         try
         {
-            foreach (var actor in PrismLibSaving.SavedIdents)
-                PrismLibSaving.RefreshIfNotFound(autoSaveDirector._saveReferenceTranslation,actor.Value);
+            var frame = Time.frameCount;
+            if (frame == refreshedFrame) return;
+
+            refreshedFrame = frame;
+            SaveRegistry.RefreshAll();
         } catch { }
     }
 }

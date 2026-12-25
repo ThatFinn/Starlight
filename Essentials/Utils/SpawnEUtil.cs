@@ -1,20 +1,24 @@
+﻿using System.Linq;
 using Il2CppMonomiPark.SlimeRancher.DataModel;
+using Il2CppMonomiPark.SlimeRancher.Regions;
 using Il2CppMonomiPark.SlimeRancher.Slime;
 using Il2CppMonomiPark.SlimeRancher.UI;
 using Starlight.Managers;
+using Starlight.Networking;
+using Starlight.Prism.Patches.Actions;
 using Starlight.Storage;
 using UnityEngine.SceneManagement;
 
 namespace Starlight.Utils;
 
 public static class SpawnEUtil
-{        
+{
     
     public static GadgetModel SpawnGadget(this GadgetDefinition def, Vector3 pos) => SpawnGadget(def, pos, Quaternion.identity);
     public static GadgetModel SpawnGadget(this GadgetDefinition def, Vector3 pos, Vector3 rot)=> SpawnGadget(def, pos, Quaternion.Euler(rot));
     public static GadgetModel SpawnGadget(this GadgetDefinition def, Vector3 pos, Quaternion rot)
     {
-        if (def == null) return null;
+        if (def == null || Multiplayer.Skips(GameEffects.Spawns)) return null;
         var modelGadget = sceneContext.GameModel.InstantiateGadgetModel(def, systemContext.SceneLoader.CurrentSceneGroup, pos,false);
         GadgetDirector.InstantiateGadgetFromModel(modelGadget);
         modelGadget.eulerRotation = rot.ToEuler();
@@ -25,22 +29,107 @@ public static class SpawnEUtil
     public static GameObject SpawnActor(this IdentifiableType ident, Vector3 pos, Quaternion rot)
     {
         if (!ident) return null;
+        if (Multiplayer.Skips(GameEffects.Spawns)) return StandIns.Make(ident.prefab, pos, rot);
         if (ident.TryCast<GadgetDefinition>()) return SpawnGadget(ident.TryCast<GadgetDefinition>(), pos, rot).GetGameObject();
-        return InstantiationHelpers.InstantiateActorFromModel(sceneContext.GameModel.InstantiateActorModel(ident, sceneContext.RegionRegistry.CurrentSceneGroup, pos, rot, false));
+
+        Dictionary<GameObject, int> added = null;
+
+        if (ActorEventPatch.AsksBeforeSpawn && !ActorEventPatch.BeforeSpawn(ident, pos, out ident, out added))
+            return ActorEventPatch.PlaceholderOf(ident.prefab, pos, rot);
+
+        var spawned = InstantiationHelpers.InstantiateActorFromModel(sceneContext.GameModel.InstantiateActorModel(ident, sceneContext.RegionRegistry.CurrentSceneGroup, pos, rot, false));
+
+        ActorEventPatch.SpawnAdditions(added, pos);
+
+        return spawned;
     }
     public static GameObject SpawnDynamic(this GameObject obj, Vector3 pos, Quaternion rot)
     {
         return InstantiationHelpers.InstantiateDynamic(obj, pos, rot);
     }
-        
+    
+    /// <summary>
+    /// Spawns a gordo slime
+    /// </summary>
+    /// <param name="sceneName"> The loaded scene it belongs to </param>
+    /// <returns> Null if it isn't a gordo slime or the scene has no cells </returns>
+    public static GameObject SpawnGordo(this IdentifiableType gordo, Vector3 pos, Quaternion rot, string sceneName)
+    {
+        if (!inGame || !gordo || !gordo.prefab || !gordo.prefab.GetComponent<GordoEat>()) return null;
+        if (!CellAt(pos, sceneName)) return null;
+
+        return PlaceGordo("starlight.gordo." + System.Guid.NewGuid().ToString("N"), gordo, pos, rot, sceneName);
+    }
+
+    [MultiplayerSync(Skip = GameEffects.None)]
+    private static GameObject PlaceGordo(string id, IdentifiableType gordo, Vector3 pos, Quaternion rot, string sceneName)
+    {
+        if (!inGame || !gordo) return null;
+
+        StarlightSaveManager.inGameData.CustomGordos[id] = new StarlightGordoLocation(gordo.ReferenceId, pos, rot, sceneName);
+
+        return SceneManager.GetSceneByName(sceneName).isLoaded ? InstantiateGordo(id, gordo, pos, rot, sceneName) : null;
+    }
+
+    private static GameObject InstantiateGordo(string id, IdentifiableType gordo, Vector3 pos, Quaternion rot, string sceneName)
+    {
+        var cell = CellAt(pos, sceneName);
+        if (!cell) return null;
+
+        var obj = Object.Instantiate(gordo.prefab, cell.transform);
+        obj.transform.position = pos;
+        obj.transform.rotation = rot;
+
+        obj.GetComponent<GordoEat>()._id = id;
+
+        return obj;
+    }
+
+    private static CellDirector CellAt(Vector3 pos, string sceneName)
+    {
+        CellDirector any = null;
+        foreach (var cell in GetAllInScene<CellDirector>())
+        {
+            if (cell.gameObject.scene.name != sceneName) continue;
+
+            var region = cell.GetComponent<Region>();
+            if (region && region.Bounds.Contains(pos)) return cell;
+
+            any ??= cell;
+        }
+
+        return any;
+    }
+
+    private static void SpawnSavedGordos(string sceneName)
+    {
+        var saved = StarlightSaveManager.inGameData.CustomGordos;
+
+        foreach (var pair in saved.Where(pair => pair.Value.SceneName == sceneName).ToArray())
+        {
+            try
+            {
+                if (sceneContext.GameModel.gordos.TryGetValue(pair.Key, out var model) && model.HasPopped())
+                {
+                    saved.Remove(pair.Key);
+                    sceneContext.GameModel.gordos.Remove(pair.Key);
+                    continue;
+                }
+
+                // Kept if its mod is missing right now
+                var gordo = LookupEUtil.gordoTypes.FirstOrDefault(type => type.ReferenceId == pair.Value.Gordo);
+                if (gordo && gordo.prefab) InstantiateGordo(pair.Key, gordo, pair.Value.Position, pair.Value.Rotation, sceneName);
+            }
+            catch (Exception e) { LogError(e); }
+        }
+    }
+
     public static GameObject SpawnFX(this GameObject fx, Vector3 pos) => SpawnFX(fx, pos, Quaternion.identity);
-        
+    
     public static GameObject SpawnFX(this GameObject fx, Vector3 pos, Quaternion rot)
     {
         return FXHelpers.SpawnFX(fx, pos, rot);
     }
-    
-    
     
     internal static List<LandPlotLocation> LandPlotLocations = new();
     private static Dictionary<string, GameObject> _rootObjects = new ();
@@ -64,10 +153,12 @@ public static class SpawnEUtil
                                 SpawnLandPlot(plot.Key, plot.Value);
                             } catch (Exception e) { LogError(e); }
                         }
+
+            if (inGame && !StarlightCounterGateManager.srleActive && StarlightSaveManager.inGameData != null)
+                SpawnSavedGordos(sceneName);
             
         }),2);
     }
-    
     
     /// <summary>
     /// Note, custom landplots don't support drones yet!
@@ -80,7 +171,7 @@ public static class SpawnEUtil
         if (loc == null || string.IsNullOrWhiteSpace(id)) return;
         var scene = SceneManager.GetSceneByName(loc.SceneName);
         if (StarlightSaveManager.inGameData.CustomPlots.ContainsKey(id)) return;
-         
+        
         StarlightSaveManager.inGameData.CustomPlots.Add(id,loc);
         if (scene.isLoaded)
             SpawnLandPlot(id, loc);
@@ -103,13 +194,11 @@ public static class SpawnEUtil
             sceneContext.GameModel.landPlots.Remove(id);
     }
 
-    
-    
-    
     private static void SpawnLandPlot(string plotKey, StarlightLandPlotLocation loc)
-    { 
+    {
         var landplotRoot = GetNewLandPlotRoot(loc.SceneName);
         var obj = new GameObject(plotKey);
+        obj.SetActive(false);
         var lpl = obj.AddComponent<LandPlotLocation>();
         LandPlotLocations.Add(lpl);
         lpl._id = "plot" + plotKey;
@@ -118,7 +207,7 @@ public static class SpawnEUtil
         obj.transform.rotation = loc.Rotation;
         obj.transform.localScale = loc.Scale;
         var id = loc.DefaultPlot;
-        if (id == LandPlot.Id.NONE) id = LandPlot.Id.EMPTY;        
+        if (id == LandPlot.Id.NONE) id = LandPlot.Id.EMPTY;
         ExecuteInTicks(() =>
         {
             var prefab = gameContext.LookupDirector.GetPlotPrefab(id);
@@ -127,7 +216,7 @@ public static class SpawnEUtil
             ExecuteInTicks(() =>
             {
                 var landPlot = plotObj.GetComponent<LandPlot>();
-                try { sceneContext.GameModel.RegisterLandPlot(lpl._id,obj); }catch { }
+                obj.SetActive(true);
                 //Yes, it's a different key on purpose
                 landPlot.InitModel(sceneContext.GameModel.InitializeLandPlotModel(plotKey));
             },2);
@@ -166,6 +255,7 @@ public static class SpawnEUtil
         {
             var def = actor.identType.Cast<SlimeDefinition>();
             var newAppearance = def.GetRadiantAppearance();
+            if (!newAppearance) return false;
             RotateSlimeActorAppearance_Radiant(actor, newAppearance);
             applicator.Appearance = newAppearance;
             applicator.ApplyAppearance();
@@ -223,11 +313,11 @@ public static class SpawnEUtil
         {
             if (newAppearance.name.Contains("Radiant"))
             {
-                slimeRadiant.SetRadiant(); 
+                slimeRadiant.SetRadiant();
                 slimeRadiant.SetRadiantAppearance();
             }
             else
-            { 
+            {
                 slimeRadiant._slimeModel.RadiantBaseType = null;
             }
         }

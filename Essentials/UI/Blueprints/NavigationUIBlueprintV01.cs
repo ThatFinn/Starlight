@@ -1,4 +1,4 @@
-using Il2CppTMPro;
+﻿using Il2CppTMPro;
 using UnityEngine.UI;
 
 namespace Starlight.UI.Blueprints;
@@ -10,9 +10,12 @@ public class NavigationUIBlueprintV01 : UIBlueprint
     private int _activeTab;
     private List<RectTransform> _panels = new();
     private List<RectTransform> _buttons = new();
+    private RectTransform _bar;
+    private static readonly List<NavigationUIBlueprintV01> Rendered = new();
     public Vector2 TabSize = new(1330,300);
     public float ButtonHeight = 80f;
-    public float TopPadding = 40f;
+    public float TopPadding = 20f;
+    public float BottomPadding = 20f;
     public float HorizontalPaddingPercentage = 8f;
     public float ButtonSpacing = 25f;
     public UIColor ButtonTextColor = UIColor.TextButton;
@@ -21,14 +24,21 @@ public class NavigationUIBlueprintV01 : UIBlueprint
     public int ButtonCornerRadius = 40;
     public FontStyles ButtonFontStyle = FontStyles.Bold;
 
+    public int ActiveTab = 0;
+
+    /// <summary>
+    /// Called with the new index whenever a tab is chosen
+    /// </summary>
+    public System.Action<int> OnTabChanged = null;
+
     protected override void OnRender(UITheme theme, FontTheme fontTheme, RectTransform obj)
     {
 
         _panels = new List<RectTransform>();
         _buttons = new List<RectTransform>();
-        _activeTab = 0;
+        _activeTab = ActiveTab;
         var panelContainer = new GameObject("Panels");
-        panelContainer.transform.SetParent(obj);
+        panelContainer.transform.SetParent(obj, false);
         CustomChildHolder = panelContainer.AddComponent<RectTransform>();
         CustomChildHolder.sizeDelta = TabSize;
         CustomChildHolder.anchoredPosition = Vector2.zero;
@@ -40,14 +50,24 @@ public class NavigationUIBlueprintV01 : UIBlueprint
         bcLayout.childControlHeight = true;
         bcLayout.childControlWidth = true;
         bcLayout.spacing = ButtonSpacing;
-        bcLayout.padding = new RectOffset((int)(HorizontalPaddingPercentage/100f * Size.x * ScaleFactor), (int)(HorizontalPaddingPercentage/100f * Size.x * ScaleFactor), (int)(TopPadding * ScaleFactor), 0);
-        buttonContainer.transform.SetParent(obj);
+        bcLayout.padding = new RectOffset(
+            (int)(HorizontalPaddingPercentage / 100f * Size.x * ScaleFactorX),
+            (int)(HorizontalPaddingPercentage / 100f * Size.x * ScaleFactorX),
+            (int)(TopPadding * ScaleFactorY),
+            (int)(BottomPadding * ScaleFactorY)
+        );
+        buttonContainer.transform.SetParent(obj, false);
         bcRect.anchorMin = new Vector2(0, 1);
         bcRect.anchorMax = new Vector2(1, 1);
-        bcRect.sizeDelta = new Vector2(0, (ButtonHeight+TopPadding)*ScaleFactor);
+        bcRect.sizeDelta = new Vector2(
+            0,
+            (ButtonHeight + TopPadding + BottomPadding) * ScaleFactorY
+        );
         bcRect.anchoredPosition = new Vector2(0, bcRect.sizeDelta.y / -2);
-        
-        
+        _bar = bcRect;
+        Rendered.RemoveAll(navigation => !navigation._bar);
+        Rendered.Add(this);
+
         if(Tabs!=null)
             for (var i = 0; i < Tabs.Count; i++)
             {
@@ -62,7 +82,7 @@ public class NavigationUIBlueprintV01 : UIBlueprint
                         new TextUIBlueprintV01()
                         {
                             Color = ButtonTextColor,
-                            TextContent = Tabs[i].mame,
+                            TextContent = Tabs[i].Name,
                             DisableAutoTranslation = ButtonDisableAutoTranslation,
                             Alignment = TextAlignmentOptions.Center,
                             FontStyle = ButtonFontStyle,
@@ -79,20 +99,83 @@ public class NavigationUIBlueprintV01 : UIBlueprint
                 {
                     panel = Tabs[i].Render(theme, fontTheme, CustomChildHolder);
                     panel.gameObject.SetActive(i == _activeTab);
-                } catch (Exception e) { LogError(e); } 
-                _panels.Add(panel); 
+                } catch (Exception e) { LogError(e); }
+                _panels.Add(panel);
             }
 
         if(ChildrenWithButtons!=null)
             for (var i = 0; i < ChildrenWithButtons.Count; i++)
-                try { ChildrenWithButtons[i].Render(theme, fontTheme, bcRect); } catch (Exception e) { LogError(e); } 
+                try { ChildrenWithButtons[i].Render(theme, fontTheme, bcRect); } catch (Exception e) { LogError(e); }
         
-        ExecuteInTicks(() => { try { _buttons[0].GetComponent<Button>().interactable = false; } catch { } },1);
+        for (var i = 0; i < _buttons.Count; i++)
+        {
+            if (!_buttons[i])
+                continue;
+
+            var button = _buttons[i].GetComponent<Button>();
+            if (button == null)
+                continue;
+
+            // TODO: On re-render, the color is disabled until hovered and released
+            button.interactable = i != _activeTab;
+
+            button.OnDeselect(null);
+        }
+    }
+
+    /// <summary>
+    /// Whether a control sits in the button bar of a rendered navigation
+    /// </summary>
+    internal static bool IsTabButton(Transform control)
+    {
+        foreach (var navigation in Rendered)
+            if (navigation._bar && control.parent == navigation._bar)
+                return true;
+
+        return false;
+    }
+
+    /// <summary>
+    /// Moves the outermost shown navigation under a root by some tabs
+    /// </summary>
+    /// <returns> False when there is no such navigation or no tab that way </returns>
+    internal static bool ShiftTab(Transform root, int by)
+    {
+        Rendered.RemoveAll(navigation => !navigation._bar);
+
+        NavigationUIBlueprintV01 outermost = null;
+        var depth = int.MaxValue;
+
+        foreach (var navigation in Rendered)
+        {
+            if (!navigation._bar.gameObject.activeInHierarchy || !navigation._bar.IsChildOf(root)) continue;
+
+            var level = 0;
+
+            for (var parent = navigation._bar.parent; parent; parent = parent.parent)
+                level++;
+
+            if (level >= depth) continue;
+
+            outermost = navigation;
+            depth = level;
+        }
+
+        if (outermost == null) return false;
+
+        var target = outermost._activeTab + by;
+
+        if (target < 0 || target >= outermost._buttons.Count || !outermost._buttons[target]) return false;
+
+        outermost.SetActiveTab(target);
+        return true;
     }
 
     private void SetActiveTab(int index)
     {
         _activeTab = index;
+        ActiveTab = index;
+        try { OnTabChanged?.Invoke(index); } catch (Exception e) { LogError(e); }
         for (var i = 0; i < _panels.Count; i++)
             if(_panels[i])
                 _panels[i].gameObject.SetActive(i == _activeTab);
@@ -101,4 +184,3 @@ public class NavigationUIBlueprintV01 : UIBlueprint
                 _buttons[i].GetComponent<Button>().interactable = i != _activeTab;
     }
 }
-

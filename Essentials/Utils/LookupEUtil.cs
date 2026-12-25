@@ -1,10 +1,11 @@
-using System;
+﻿using System;
 using System.Linq;
 using Il2CppMonomiPark.SlimeRancher;
 using Il2CppMonomiPark.SlimeRancher.Input;
+using Il2CppMonomiPark.SlimeRancher.Player.Component;
 using Il2CppMonomiPark.SlimeRancher.Weather;
-using Il2CppSystem.Linq;
 using Starlight.Enums;
+using Starlight.Prism.Lib;
 using UnityEngine.InputSystem;
 
 namespace Starlight.Utils;
@@ -19,12 +20,11 @@ public static class LookupEUtil
     internal static Dictionary<string, InputAction> DebugActions = new ();
     internal static IdentifiableTypeGroupList IdentifiableTypeGroupList;
 
-    
     public static readonly Dictionary<GameObject, (ParticleSystemRenderer, string)> FXLibrary = new ();
     public static readonly Dictionary<string, (ParticleSystemRenderer, GameObject)> FXLibraryReversable = new ();
     
-    
     public static WeatherStateDefinition[] weatherStateDefinitions => autoSaveDirector._configuration.WeatherStates.items.ToArray();
+    public static UpgradeComponent[] upgradeComponents => autoSaveDirector._configuration.UpgradeComponents.items.ToArray();
     public static Dictionary<string, IdentifiableTypeGroup> allIdentifiableTypeGroups {
         get
         {
@@ -33,20 +33,30 @@ public static class LookupEUtil
             foreach (var item in IdentifiableTypeGroupList.items) dict.TryAdd(item.name, item);
             return dict;
         }
-}
+    }
 
-
-    
-    public static IdentifiableType[] identifiableTypes => autoSaveDirector._configuration.IdentifiableTypes.GetAllMembersHashSet().Where(type => !string.IsNullOrEmpty(type.ReferenceId)).ToArray();
+    public static IdentifiableType[] identifiableTypes => MembersOf(autoSaveDirector?._configuration?.IdentifiableTypes).ToArray();
 
     public static IdentifiableType[] vaccableTypes => _FromGroupList("VaccableNonLiquids");
-    public static GadgetDefinition[] gadgetTypes => _FromGGroupList("GadgetGroup");
-    public static ToyDefinition[] toyTypes => _FromTGroupList("ToyGroup");
-    public static LiquidDefinition[] liquidTypes => _FromLGroupList("LiquidGroup");
     
-    public static SlimeDefinition[] baseSlimeTypes => _FromSGroupList("BaseSlimeGroup");
-    public static SlimeDefinition[] slimeTypes => _FromSGroupList("SlimesGroup");
-    public static SlimeDefinition[] largoTypes => _FromSGroupList("LargoGroup");
+    public static IdentifiableType[] allVaccableTypes
+    {
+        get
+        {
+            var list = new List<IdentifiableType>(vaccableTypes);
+            foreach (var liquid in liquidTypes)
+                if (!list.Contains(liquid.Cast<IdentifiableType>()))
+                    list.Add(liquid.Cast<IdentifiableType>());
+            return list.ToArray();
+        }
+    }
+    public static GadgetDefinition[] gadgetTypes => _FromGroupList<GadgetDefinition>("GadgetGroup");
+    public static ToyDefinition[] toyTypes => _FromGroupList<ToyDefinition>("ToyGroup");
+    public static LiquidDefinition[] liquidTypes => _FromGroupList<LiquidDefinition>("LiquidGroup");
+    
+    public static SlimeDefinition[] baseSlimeTypes => _FromGroupList<SlimeDefinition>("BaseSlimeGroup");
+    public static SlimeDefinition[] slimeTypes => _FromGroupList<SlimeDefinition>("SlimesGroup");
+    public static SlimeDefinition[] largoTypes => _FromGroupList<SlimeDefinition>("LargoGroup");
     public static IdentifiableType[] plortTypes => _FromGroupList("PlortGroup");
     public static IdentifiableType[] foodTypes => _FromGroupList("FoodGroup");
     public static IdentifiableType[] meatFoodTypes => _FromGroupList("MeatGroup");
@@ -54,68 +64,88 @@ public static class LookupEUtil
     public static IdentifiableType[] fruitFoodTypes => _FromGroupList("FruitGroup");
     public static IdentifiableType[] nectarFoodTypes => _FromGroupList("NectarFoodGroup");
     public static IdentifiableType[] chickFoodTypes => _FromGroupList("ChickGroup");
+    public static IdentifiableType[] gordoTypes => _FromGroupList("GordoGroup");
     public static IdentifiableType[] craftTypes => _FromGroupList("CraftGroup");
 
-    
-    static IdentifiableType[] _FromGroupList(string name)
+    /// <summary>
+    /// Members of a group by name
+    /// </summary>
+    public static IdentifiableType[] GetGroupMembers(string groupName) => MembersOf(Groups.Find(groupName)).ToArray();
+
+    static IdentifiableType[] _FromGroupList(string name) => GetGroupMembers(name);
+
+    static T[] _FromGroupList<T>(string name) where T : IdentifiableType
     {
-        if (IdentifiableTypeGroupList == null) return Array.Empty<IdentifiableType>();
-        if(!allIdentifiableTypeGroups.ContainsKey(name)) return  Array.Empty<IdentifiableType>();
-        return allIdentifiableTypeGroups[name].GetAllMembersHashSet().Where(type => !string.IsNullOrEmpty(type.ReferenceId)).ToArray();
-    }
-    
-    static LiquidDefinition[] _FromLGroupList(string name)
-    {
-        if (IdentifiableTypeGroupList == null) return Array.Empty<LiquidDefinition>();
-        if(!allIdentifiableTypeGroups.ContainsKey(name)) return  Array.Empty<LiquidDefinition>();
-        var list = new List<LiquidDefinition>();
-        foreach (var type in allIdentifiableTypeGroups[name].GetAllMembersHashSet())
+        var list = new List<T>();
+        foreach (var type in MembersOf(Groups.Find(name)))
         {
-            if (string.IsNullOrEmpty(type.ReferenceId)) continue;
-            var def = type.TryCast<LiquidDefinition>();
-            if(def!=null) list.Add(def);
+            var def = type.TryCast<T>();
+            if (def != null) list.Add(def);
         }
         return list.ToArray();
     }
-    static ToyDefinition[] _FromTGroupList(string name)
+
+    /// <summary>
+    /// Every type in a group that has a usable reference id
+    /// </summary>
+    static IEnumerable<IdentifiableType> MembersOf(IdentifiableTypeGroup? group)
     {
-        if (IdentifiableTypeGroupList == null) return Array.Empty<ToyDefinition>();
-        if(!allIdentifiableTypeGroups.ContainsKey(name)) return  Array.Empty<ToyDefinition>();
-        var list = new List<ToyDefinition>();
-        foreach (var type in allIdentifiableTypeGroups[name].GetAllMembersHashSet())
+        if (group == null) yield break;
+
+        var visited = new HashSet<IntPtr>();
+        var listed  = new HashSet<IntPtr>();
+        var pending = new Stack<IdentifiableTypeGroup>();
+        pending.Push(group);
+
+        while (pending.Count > 0)
         {
-            if (string.IsNullOrEmpty(type.ReferenceId)) continue;
-            var def = type.TryCast<ToyDefinition>();
-            if(def!=null) list.Add(def);
+            var current = pending.Pop();
+            if (!visited.Add(current.Pointer)) continue;
+
+            if (current._memberTypes != null)
+            {
+                foreach (var type in current._memberTypes)
+                {
+                    if (type == null || string.IsNullOrEmpty(type.ReferenceId)) continue;
+                    if (listed.Add(type.Pointer)) yield return type;
+                }
+            }
+            
+            var runtimeMembers = RuntimeMembersOf(current);
+            if (runtimeMembers != null)
+            {
+                foreach (var type in runtimeMembers)
+                {
+                    if (type == null || string.IsNullOrEmpty(type.ReferenceId)) continue;
+                    if (listed.Add(type.Pointer)) yield return type;
+                }
+            }
+
+            if (current._memberGroups == null) continue;
+            foreach (var nested in current._memberGroups)
+                if (nested != null) pending.Push(nested);
         }
-        return list.ToArray();
     }
-    static GadgetDefinition[] _FromGGroupList(string name)
+
+    /// <summary>
+    /// The members the game has added to a group's runtime copy, or null if it has none yet
+    /// </summary>
+    static Il2CppSystem.Collections.Generic.List<IdentifiableType>? RuntimeMembersOf(IdentifiableTypeGroup group)
     {
-        if (IdentifiableTypeGroupList == null) return Array.Empty<GadgetDefinition>();
-        if(!allIdentifiableTypeGroups.ContainsKey(name)) return  Array.Empty<GadgetDefinition>();
-        var list = new List<GadgetDefinition>();
-        foreach (var type in allIdentifiableTypeGroups[name].GetAllMembersHashSet())
-        {
-            if (string.IsNullOrEmpty(type.ReferenceId)) continue;
-            var def = type.TryCast<GadgetDefinition>();
-            if(def!=null) list.Add(def);
-        }
-        return list.ToArray();
+        try { return group.GetRuntimeObject()?._memberTypes; }
+        catch { return null; }
     }
-    static SlimeDefinition[] _FromSGroupList(string name)
-    {
-        if (IdentifiableTypeGroupList == null) return Array.Empty<SlimeDefinition>();
-        if(!allIdentifiableTypeGroups.ContainsKey(name)) return Array.Empty<SlimeDefinition>();
-        var list = new List<SlimeDefinition>();
-        foreach (var type in allIdentifiableTypeGroups[name].GetAllMembersHashSet())
-        {
-            if (string.IsNullOrEmpty(type.ReferenceId)) continue;
-            var def = type.TryCast<SlimeDefinition>();
-            if(def!=null) list.Add(def);
-        }
-        return list.ToArray();
-    }
+
+    /// <summary>
+    /// Finds any identifiable type by reference id
+    /// </summary>
+    public static IdentifiableType GetIdentifiableTypeByRefID(string referenceId) => identifiableTypes.GetEntryByRefID(referenceId);
+
+    /// <summary>
+    /// Finds a base (non-largo) slime definition by reference id
+    /// </summary>
+    public static SlimeDefinition GetBaseSlimeByRefID(string referenceId) => baseSlimeTypes.GetEntryByRefID(referenceId);
+
     public static ToyDefinition GetEntryByRefID(this ToyDefinition[]? idents, string referenceID)
     {
         if (string.IsNullOrWhiteSpace(referenceID)) return null;
@@ -123,7 +153,7 @@ public static class LookupEUtil
         referenceID = referenceID.ToUpper();
         foreach (ToyDefinition type in idents) if (type.ReferenceId.ToUpper() == referenceID) return type;
         return null;
-    }    
+    }
     public static GadgetDefinition GetEntryByRefID(this GadgetDefinition[]? idents, string referenceID)
     {
         if (string.IsNullOrWhiteSpace(referenceID)) return null;
@@ -131,7 +161,7 @@ public static class LookupEUtil
         referenceID = referenceID.ToUpper();
         foreach (GadgetDefinition type in idents) if (type.ReferenceId.ToUpper() == referenceID) return type;
         return null;
-    }    
+    }
     public static SlimeDefinition GetEntryByRefID(this SlimeDefinition[]? idents, string referenceID)
     {
         if (string.IsNullOrWhiteSpace(referenceID)) return null;
@@ -139,7 +169,7 @@ public static class LookupEUtil
         referenceID = referenceID.ToUpper();
         foreach (SlimeDefinition type in idents) if (type.ReferenceId.ToUpper() == referenceID) return type;
         return null;
-    }    
+    }
     public static LiquidDefinition GetEntryByRefID(this LiquidDefinition[]? idents, string referenceID)
     {
         if (string.IsNullOrWhiteSpace(referenceID)) return null;
@@ -147,7 +177,7 @@ public static class LookupEUtil
         referenceID = referenceID.ToUpper();
         foreach (LiquidDefinition type in idents) if (type.ReferenceId.ToUpper() == referenceID) return type;
         return null;
-    } 
+    }
     public static IdentifiableType GetEntryByRefID(this IdentifiableType[]? idents, string referenceID)
     {
         if (string.IsNullOrWhiteSpace(referenceID)) return null;
@@ -155,13 +185,13 @@ public static class LookupEUtil
         referenceID = referenceID.ToUpper();
         foreach (IdentifiableType type in idents) if (type.ReferenceId.ToUpper() == referenceID) return type;
         return null;
-    }    
+    }
     public static IdentifiableType GetEntryByName(this IdentifiableType[]? idents, string name)
     {
         if (string.IsNullOrWhiteSpace(name)) return null;
         if (idents == null||idents.Length==0) return null;
         name = name.ToUpper();
-        foreach (IdentifiableType type in identifiableTypes) if (type.name.ToUpper() == name) return type;
+        foreach (IdentifiableType type in idents) if (type.name.ToUpper() == name) return type;
         name=name.Replace("_", "").Replace(" ","");
         foreach (IdentifiableType type in idents) if (type.GetCompactUpperName() == name) return type;
         return null;
@@ -171,9 +201,9 @@ public static class LookupEUtil
         if (string.IsNullOrWhiteSpace(referenceID)) return null;
         if (group == null) return null;
         referenceID = referenceID.ToUpper();
-        foreach (var type in group.GetAllMembersHashSet()) if (type.ReferenceId == referenceID) return type;
+        foreach (var type in group.GetAllMembersHashSet()) if (type.ReferenceId.ToUpper() == referenceID) return type;
         return null;
-    }    
+    }
     public static IdentifiableType GetEntryByName(this IdentifiableTypeGroup group, string name)
     {
         if (string.IsNullOrWhiteSpace(name)) return null;
@@ -184,11 +214,6 @@ public static class LookupEUtil
         foreach (var type in group.GetAllMembersHashSet()) if (type.GetCompactUpperName() == name) return type;
         return null;
     }
-    
-    
-    
-    
-    
     
     public static bool IsGadget(this IdentifiableType type) => type.TryCast<GadgetDefinition>() != null;
     /// <summary>
@@ -208,14 +233,31 @@ public static class LookupEUtil
         return null;
     }
 
+    /// <summary>
+    /// Get a gordo slime by its name
+    /// </summary>
+    public static IdentifiableType GetGordoByName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return null;
+        name = name.ToUpper().Replace("_", "").Replace(" ","");
+        var types = gordoTypes;
+        foreach (var type in types)
+        {
+            var codeName = type.name.ToUpper().Replace("_", "").Replace(" ","");
+            if (codeName == name || codeName == name + "GORDO") return type;
+        }
+        foreach (var type in types) if (type.GetCompactUpperName() == name) return type;
+        return null;
+    }
+
     public static GadgetDefinition GetGadgetDefinitionByName(string name)
     {
         if (string.IsNullOrWhiteSpace(name)) return null;
         name = name.ToUpper();
         if (name == "NONE" || name == "PLAYER") return null;
         var ids = gadgetTypes;
-        foreach (var type in ids) 
-            if (type.name.ToUpper() == name) 
+        foreach (var type in ids)
+            if (type.name.ToUpper() == name)
                 if(type.IsGadget())
                     return type.Cast<GadgetDefinition>();
         name=name.Replace("_", "").Replace(" ","");
@@ -233,8 +275,6 @@ public static class LookupEUtil
         foreach (var state in weatherStateDefinitions) if (state.GetCompactUpperName() == name) return state;
         return null;
     }
-
-
 
     static bool StartsWithOrContain(this string value,string compare,bool useContain)
     {
@@ -289,7 +329,6 @@ public static class LookupEUtil
         list.Sort();
         return list;
     }
-    
     
     /// <summary>
     /// Returns a List<String> of GetCompactName() of filtered IdentifiableTypes
@@ -399,7 +438,6 @@ public static class LookupEUtil
         return list;
     }
     
-    
     /// <summary>
     /// Returns a List<String> of GetCompactName() of all GadgetDefinitions
     /// </summary>
@@ -453,7 +491,7 @@ public static class LookupEUtil
     /// <returns>List<string></returns>
     public static List<string> GetVaccableStringListByPartialName(string partial, bool useContain, int maxEntries)
     {
-        var types = vaccableTypes;
+        var types = allVaccableTypes;
         maxEntries -= 1;
         //If partial string is empty, no need to match the name
         var list = new List<string>();
@@ -490,8 +528,7 @@ public static class LookupEUtil
         return list;
     }
     
-    
-    public static List<string> GetKeyStringListByPartialName(string partial, bool useContain, int maxEntries) 
+    public static List<string> GetKeyStringListByPartialName(string partial, bool useContain, int maxEntries)
     {
         var list = new List<string>();
         maxEntries -= 1;
@@ -523,7 +560,7 @@ public static class LookupEUtil
         list.Sort();
         return list;
     }
-    public static List<string> GetLKeyStringListByPartialName(string partial, bool useContain, int maxEntries, bool includeExtendedLatin = false, bool includeCyrillic = false) 
+    public static List<string> GetLKeyStringListByPartialName(string partial, bool useContain, int maxEntries, bool includeExtendedLatin = false, bool includeCyrillic = false)
     {
         var list = new List<string>();
         maxEntries -= 1;
@@ -558,7 +595,7 @@ public static class LookupEUtil
         list.Sort();
         return list;
     }
-    public static List<string> GetKeyCodeStringListByPartialName(string partial, bool useContain, int maxEntries) 
+    public static List<string> GetKeyCodeStringListByPartialName(string partial, bool useContain, int maxEntries)
     {
         var list = new List<string>();
         maxEntries -= 1;
@@ -590,9 +627,4 @@ public static class LookupEUtil
         list.Sort();
         return list;
     }
-    
-    
-    
-    
-    
 }

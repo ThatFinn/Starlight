@@ -1,5 +1,4 @@
-using Il2CppMonomiPark.SlimeRancher.Pedia;
-using Starlight.Prism.Data;
+﻿using Il2CppMonomiPark.SlimeRancher.Pedia;
 using Starlight.Prism.Data.Pedia;
 using Starlight.Prism.Lib;
 using Starlight.Prism.Wrappers;
@@ -7,6 +6,7 @@ using UnityEngine.Localization;
 
 namespace Starlight.Prism.Creators;
 
+[System.Obsolete("PrismFixedPediaEntryCreatorV01 does not work after version 1.3.0, use the V02 creators instead")]
 public class PrismFixedPediaEntryCreatorV01
 {
     PrismFixedPediaEntry _createdPediaEntry;
@@ -43,7 +43,6 @@ public class PrismFixedPediaEntryCreatorV01
         return true;
     }
 
-    
     public PrismFixedPediaEntry CreateFixedPediaEntry()
     {
         if (!IsValid()) return null;
@@ -64,7 +63,7 @@ public class PrismFixedPediaEntryCreatorV01
             foreach (var detail in Details)
                 _details.Add(detail.ConvertToNativeType());
         entry._details = _details.ToArray();
-        PrismLibPedia.PediaEntryLookup[CategoryType].Add(entry);
+        PrismLibPedia.AddEntry(CategoryType, entry);
         
         var prismEntry = new PrismFixedPediaEntry(entry, false);
 
@@ -76,7 +75,7 @@ public class PrismFixedPediaEntryCreatorV01
                 prismEntry.AddAdditionalFact(additionalFact);
         
         if (PrismLibPedia.PediaCategories.ContainsKey(CategoryType))
-            PrismLibPedia.PediaCategories[CategoryType].GetRuntimeCategory();
+            PrismLibPedia.PediaCategories[CategoryType].GetTypedRuntimeCategory();
         return prismEntry;
     }
 }

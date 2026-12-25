@@ -1,15 +1,15 @@
 using System;
 using Il2CppMonomiPark.SlimeRancher;
 using Il2CppMonomiPark.SlimeRancher.DataModel;
-using Il2CppMonomiPark.SlimeRancher.Persist;
 using Starlight.Commands;
+using Starlight.Prism.Lib;
 
 namespace Starlight.Patches.Saving.Fixer;
 
-[HarmonyPriority(-99999999)]
 [HarmonyPatch(typeof(GameModelPushHelpers), nameof(GameModelPushHelpers.PushRanch))]
 internal static class SaveFixerPushRanch
 {
+    [HarmonyPriority(-99999999)]
     internal static void Prefix(GameModel gameModel, dynamic ranch, ILoadReferenceTranslation loadReferenceTranslation)
     {
         try
@@ -22,11 +22,11 @@ internal static class SaveFixerPushRanch
                     //Remove invalid plot
                     if (plot == null)
                         ranch.Plots.Remove(plot);
-                    if (!Enum.IsDefined<LandPlot.Id>(plot.TypeId))
+                    if (!Enum.IsDefined<LandPlot.Id>(plot.TypeId) && PrismLibPlots.CreatedId((LandPlot.Id)plot.TypeId) == null)
                         ranch.Plots.Remove(plot);
                     else
                         foreach (LandPlot.Upgrade upgrade in plot.Upgrades.ToArray())
-                            if (!Enum.IsDefined<LandPlot.Upgrade>(upgrade))
+                            if (!Enum.IsDefined<LandPlot.Upgrade>(upgrade) && PrismLibPlots.CreatedId(upgrade) == null)
                                 //Remove invalid upgrade
                                 plot.Upgrades.Remove(upgrade);
                 }
@@ -34,5 +34,4 @@ internal static class SaveFixerPushRanch
         }
         catch (Exception e) { LogError(e); }
     }
-
 }
