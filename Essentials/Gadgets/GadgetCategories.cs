@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Linq;
 using Il2CppMonomiPark.SlimeRancher.UI.Fabricator;
 using Il2CppMonomiPark.SlimeRancher.UI.Gadget;
 using Il2CppMonomiPark.SlimeRancher.UI.Pedia;
@@ -295,20 +296,52 @@ public static class GadgetCategories
         return null;
     }
 
-    private sealed record Tab(string Name, LocalizedString Title, IdentifiableTypeGroup Group, Sprite Icon, IdentifiableTypeGroup After);
+    private sealed record Tab(string Name, LocalizedString Title, IdentifiableTypeGroup Group, Sprite Icon, IdentifiableTypeGroup After, string AfterName);
 
     private static readonly List<Tab> FabricatorTabs = new();
 
-    internal static void RegisterFabricatorTab(string name, LocalizedString title, IdentifiableTypeGroup group, Sprite icon, IdentifiableTypeGroup after = null)
+    internal static void RegisterFabricatorTab(string name, LocalizedString title, IdentifiableTypeGroup group, Sprite icon, IdentifiableTypeGroup after = null, string afterName = null)
     {
         if (group == null) return;
 
-        FabricatorTabs.Add(new Tab(name, title, group, icon, after));
+        FabricatorTabs.Add(new Tab(name, title, group, icon, after, afterName));
         MirrorToFabricator();
     }
     
+    /// <summary>
+    /// Whether the Fabricator's tabs are loaded
+    /// </summary>
+    internal static bool FabricatorReady =>
+        Resources.FindObjectsOfTypeAll<FabricateMenuConfiguration>().Any(configuration => configuration != null && configuration.Categories is { Count: > 0 });
+
+    /// <summary>
+    /// The group one of the Fabricator's tabs lists
+    /// </summary>
+    /// <returns> The group, or null if there is no tab or group with that name </returns>
+    internal static IdentifiableTypeGroup FabricatorGroup(string name)
+    {
+        foreach (var configuration in Resources.FindObjectsOfTypeAll<FabricateMenuConfiguration>())
+        {
+            if (configuration == null || configuration.Categories == null) continue;
+
+            for (var i = 0; i < configuration.Categories.Count; i++)
+            {
+                var category = configuration.Categories[i]?.TryCast<GadgetFabricateCategory>();
+                if (category == null || category._gadgetSubGroup == null) continue;
+
+                if (string.Equals(category.name, name, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(category._gadgetSubGroup.name, name, StringComparison.OrdinalIgnoreCase))
+                    return category._gadgetSubGroup;
+            }
+        }
+
+        return Starlight.Prism.Data.Native.NativeGadgets.CategoryGroup(name);
+    }
+
     public static int MirrorToFabricator()
     {
+        Starlight.Prism.Creators.PrismRecipeCreatorV02.ListPending();
+
         if (FabricatorTabs.Count == 0) return 0;
 
         var added = 0;
@@ -334,7 +367,8 @@ public static class GadgetCategories
                     if (tab.Title != null) category._title = tab.Title;
                     if (tab.Icon != null) category._icon = tab.Icon;
 
-                    var after = tab.After == null ? -1 : FabricatorIndex(configuration, tab.After);
+                    var afterGroup = tab.After ?? (string.IsNullOrEmpty(tab.AfterName) ? null : FabricatorGroup(tab.AfterName));
+                    var after = afterGroup == null ? -1 : FabricatorIndex(configuration, afterGroup);
                     configuration.Categories.Insert(after >= 0 ? after + 1 : configuration.Categories.Count, category);
                     added++;
                 }

@@ -1,8 +1,10 @@
 ﻿using System.Linq;
 using Il2CppMonomiPark.SlimeRancher;
 using Il2CppMonomiPark.SlimeRancher.Pedia;
+using Il2CppMonomiPark.SlimeRancher.Player.Component;
 using Il2CppMonomiPark.SlimeRancher.UI.Framework.Components;
 using Il2CppMonomiPark.SlimeRancher.UI.Pedia;
+using Starlight.Prism.Creators;
 using Starlight.Storage;
 using UnityEngine.AddressableAssets;
 using UnityEngine.UI;
@@ -35,7 +37,7 @@ internal static class PageArt
     /// <summary>
     /// Remembers the picture for the page of a created thing
     /// </summary>
-    internal static void Register(IdentifiableType type, Sprite? art) => Remember(type, art);
+    internal static void Register(ScriptableObject type, Sprite? art) => Remember(type, art);
 
     private static void Remember(Il2CppSystem.Object owner, Sprite? art)
     {
@@ -96,10 +98,19 @@ internal static class PageArt
         var entry = source.TryCast<PediaEntry>();
         if (entry != null) return OwnerOf(entry);
 
+        var asset = source.TryCast<Il2CppMonomiPark.SlimeRancher.Shop.Runtime.ShopRuntimeItem>()?.Asset;
+
         return source.TryCast<IdentifiableType>()
-            ?? source.TryCast<Il2CppMonomiPark.SlimeRancher.UI.Fabricator.GadgetFabricatableItem>()?.Definition
-            ?? source.TryCast<Il2CppMonomiPark.SlimeRancher.Shop.Runtime.ShopRuntimeItem>()?.Asset?.TryCast<IdentifiableType>();
+            ?? RecipeItemOr(source.TryCast<Il2CppMonomiPark.SlimeRancher.UI.Fabricator.GadgetFabricatableItem>()?.Definition)
+            ?? source.TryCast<Il2CppMonomiPark.SlimeRancher.UI.Fabricator.PlayerUpgradeFabricatableItem>()?.UpgradeDefinition
+            ?? asset?.TryCast<IdentifiableType>()
+            ?? (Il2CppSystem.Object?) asset?.TryCast<UpgradeComponent>();
     }
+
+    /// <summary>
+    /// The item a recipe makes or the gadget itself
+    /// </summary>
+    private static IdentifiableType? RecipeItemOr(GadgetDefinition? gadget) => PrismRecipeCreatorV02.ItemOf(gadget) ?? gadget;
 
     /// <summary>
     /// Whether a page has full art of its own
@@ -126,7 +137,7 @@ internal static class PageArt
     /// <param name="type"> The created thing </param>
     /// <param name="art"> The native picture </param>
     /// <param name="shift"> How its colors change </param>
-    internal static void RegisterRecolor(IdentifiableType type, AssetReferenceT<Sprite>? art, ColorShift shift)
+    internal static void RegisterRecolor(ScriptableObject type, AssetReferenceT<Sprite>? art, ColorShift shift)
     {
         var guid = art?.AssetGUID;
         if (type == null || string.IsNullOrEmpty(guid)) return;

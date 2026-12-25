@@ -81,6 +81,8 @@ public class StarlightCheatMenu : StarlightMenu
         gadgetItems.Sort((x, y) => string.Compare(x.GetName(), y.GetName(), StringComparison.OrdinalIgnoreCase));
         foreach (IdentifiableType gadgetItem in gadgetItems)
         {
+            if (Starlight.Prism.Creators.PrismRecipeCreatorV02.IsRecipe(gadgetItem)) continue;
+
             GameObject entry = Instantiate(_gadgetsEntryTemplate, _gadgetsContent);
             entry.SetActive(true);
             entry.AddComponent<CheatMenuGadgetEntry>();

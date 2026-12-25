@@ -12,6 +12,7 @@ internal static class GadgetDirectorAwakePatch
         try
         {
             PrismGadgetCreatorV02.JoinGroups();
+            PrismRecipeCreatorV02.JoinGroups();
         }
         catch (Exception ex)
         {

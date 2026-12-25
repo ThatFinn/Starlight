@@ -229,7 +229,9 @@ public static class PrismGadgetCreatorV02
     /// <summary>
     /// Whether Prism made this gadget
     /// </summary>
-    public static bool IsCreated(GadgetDefinition? gadget) => gadget != null && CreatedGadgets.Contains(gadget.Pointer);
+    /// <remarks> True for recipes too </remarks>
+    public static bool IsCreated(GadgetDefinition? gadget) =>
+        gadget != null && (CreatedGadgets.Contains(gadget.Pointer) || PrismRecipeCreatorV02.IsRecipe(gadget));
 
     /// <summary>
     /// Adds all created gadgets to their template's groups
@@ -363,7 +365,7 @@ public static class PrismGadgetCreatorV02
     /// <summary>
     /// Builds what a gadget costs
     /// </summary>
-    private static PurchaseCost BuildCost(GadgetCost cost, string gadgetName)
+    internal static PurchaseCost BuildCost(GadgetCost cost, string gadgetName)
     {
         var currencies = new Il2CppSystem.Collections.Generic.List<CurrencyCostEntry>();
         if (cost.Newbucks > 0) currencies.Add(CurrencyCostEntry.CreateNewbucks(cost.Newbucks));
@@ -546,7 +548,16 @@ public static class PrismGadgetCreatorV02
 
     private static IdentifiableTypeGroup? EnsureCategory(GadgetCategorySpec spec)
     {
-        if (CreatedCategories.TryGetValue(spec.Name, out var existing) && existing != null) return existing;
+        if (CreatedCategories.TryGetValue(spec.Name, out var existing) && existing != null)
+        {
+            if (FabricatorOnly.Remove(spec.Name))
+            {
+                PendingTabs.Add((spec, existing));
+                Flush();
+            }
+
+            return existing;
+        }
 
         var group = GadgetCategories.CreateGroup(ContentNames.Sanitize(spec.Name) + "Group");
         if (group == null) return null;
@@ -555,6 +566,29 @@ public static class PrismGadgetCreatorV02
 
         PendingTabs.Add((spec, group));
         Flush();
+
+        return group;
+    }
+
+    /// <summary>
+    /// Created tabs that are only in the Fabricator
+    /// </summary>
+    private static readonly HashSet<string> FabricatorOnly = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The group of a created tab
+    /// </summary>
+    internal static IdentifiableTypeGroup? EnsureFabricatorCategory(GadgetCategorySpec spec)
+    {
+        if (CreatedCategories.TryGetValue(spec.Name, out var existing) && existing != null) return existing;
+
+        var group = GadgetCategories.CreateGroup(ContentNames.Sanitize(spec.Name) + "Group");
+        if (group == null) return null;
+
+        CreatedCategories[spec.Name] = group;
+        FabricatorOnly.Add(spec.Name);
+
+        GadgetCategories.RegisterFabricatorTab(ContentNames.Sanitize(spec.Name), spec.Title, group, spec.Icon, null, spec.After);
 
         return group;
     }

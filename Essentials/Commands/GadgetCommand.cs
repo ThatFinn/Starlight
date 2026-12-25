@@ -1,4 +1,6 @@
-﻿namespace Starlight.Commands;
+﻿using Starlight.Prism.Creators;
+
+namespace Starlight.Commands;
 
 internal class GadgetCommand : StarlightCommand
 {
@@ -54,6 +56,7 @@ internal class GadgetCommand : StarlightCommand
             bool isSilent = silent;
             foreach (var def in sceneContext.GadgetDirector._gadgetsGroup.GetAllMembersHashSet())
             {
+                if (args[0] != "unlock" && PrismRecipeCreatorV02.IsRecipe(def)) continue;
                 silent=isSilent?true:args[0]!="get";
                 if(args.Length==3) Execute(new []{args[0], def.name, args[2]});
                 else if(args[0]=="unlock") Execute(new []{args[0], def.name, "false"});
@@ -73,7 +76,7 @@ internal class GadgetCommand : StarlightCommand
         }
         string identifierTypeName = args[1];
         GadgetDefinition type = LookupEUtil.GetGadgetDefinitionByName(identifierTypeName);
-        if (type == null) return SendNotValidGadget(identifierTypeName);
+        if (type == null || (args[0] != "unlock" && PrismRecipeCreatorV02.IsRecipe(type))) return SendNotValidGadget(identifierTypeName);
         string itemName = type.GetName();
 
         switch (args[0])
