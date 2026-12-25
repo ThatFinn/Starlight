@@ -64,6 +64,7 @@ public static class LookupEUtil
     public static IdentifiableType[] fruitFoodTypes => _FromGroupList("FruitGroup");
     public static IdentifiableType[] nectarFoodTypes => _FromGroupList("NectarFoodGroup");
     public static IdentifiableType[] chickFoodTypes => _FromGroupList("ChickGroup");
+    public static IdentifiableType[] gordoTypes => _FromGroupList("GordoGroup");
     public static IdentifiableType[] craftTypes => _FromGroupList("CraftGroup");
 
     /// <summary>
@@ -229,6 +230,23 @@ public static class LookupEUtil
         foreach (var type in ids) if (type.name.ToUpper() == name) return type;
         name=name.Replace("_", "").Replace(" ","");
         foreach (var type in ids) if (type.GetCompactUpperName() == name) return type;
+        return null;
+    }
+
+    /// <summary>
+    /// Get a gordo slime by its name
+    /// </summary>
+    public static IdentifiableType GetGordoByName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return null;
+        name = name.ToUpper().Replace("_", "").Replace(" ","");
+        var types = gordoTypes;
+        foreach (var type in types)
+        {
+            var codeName = type.name.ToUpper().Replace("_", "").Replace(" ","");
+            if (codeName == name || codeName == name + "GORDO") return type;
+        }
+        foreach (var type in types) if (type.GetCompactUpperName() == name) return type;
         return null;
     }
 
